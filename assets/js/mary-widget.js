@@ -1,17 +1,18 @@
 /* ============================================================
-   MARY — portfolio voice widget (voice-only, thin)
+   MARY — portfolio voice widget (brain + voice)
    ------------------------------------------------------------
-   A floating "Talk to Mary" button. Opening it warms the voice server
-   (hides the cold start), greets in Mary's voice, and lets a visitor speak
-   or type. Mary's REPLY TEXT comes from the scripted persona (mary-persona.js
-   — zero real knowledge); her VOICE comes from the Modal server's /tts (the
-   cloned Take 5 voice). No valuable logic ships here.
+   MARY converses for real: her REPLY TEXT comes from the server brain
+   (POST /ask, a small instruct LLM in her persona — handles typos, improvises,
+   refuses medical advice), and her VOICE comes from POST /tts (the cloned
+   voice). No valuable logic ships to the browser; the brain + knowledge live
+   server-side.
 
-   Config: set window.MARY_CFG before this script loads (see index.html).
-     MARY_CFG.base   = voice server base URL (no trailing slash)
-     MARY_CFG.token  = bearer token for /tts (a public speed-bump, not a
-                       secret — rotate before heavy traffic; CORS + rate limit
-                       are the real guard)
+   Cold-start handling: Modal scales to zero, so a cold call can be slow or get
+   redirected. We (a) WARM on view (fired from index.html when the MARY section
+   appears), (b) show a "waking up" state, and (c) RETRY once after a short wait
+   if the first call fails cold.
+
+   Config: window.MARY_CFG = { base, token } (set in index.html).
    ============================================================ */
 
 (function () {
@@ -20,81 +21,112 @@
   var CFG = window.MARY_CFG || {};
   var BASE = (CFG.base || '').replace(/\/+$/, '');
   var TOKEN = CFG.token || '';
-  var persona = window.MARY_PERSONA;
 
-  if (!BASE || !persona) {
-    // Misconfigured — fail quietly so the rest of the site is unaffected.
-    if (!BASE) console.warn('[Mary] MARY_CFG.base not set; widget disabled.');
-    if (!persona) console.warn('[Mary] mary-persona.js not loaded; widget disabled.');
-    return;
+  if (!BASE) { console.warn('[Mary] MARY_CFG.base not set; widget disabled.'); return; }
+
+  var warmed = false, warming = false;
+  var currentAudio = null;
+  var audioUnlocked = false;
+
+  // ---- Warm the GPU (called on view + on open) ----------------------------
+  function warm() {
+    if (warmed || warming) return;
+    warming = true;
+    fetch(BASE + '/warm', { method: 'GET' })
+      .then(function () { warmed = true; warming = false; })
+      .catch(function () { warming = false; });
+  }
+  window.MARY_WARM = warm;   // index.html calls this when MARY scrolls into view
+
+  // ---- fetch with one cold-start retry ------------------------------------
+  function postWithRetry(path, body, tries) {
+    tries = tries == null ? 1 : tries;
+    return fetch(BASE + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + TOKEN },
+      body: JSON.stringify(body)
+    }).then(function (res) {
+      if (!res.ok) throw new Error(path + ' ' + res.status);
+      return res;
+    }).catch(function (err) {
+      if (tries > 0) {
+        // Likely a cold container (redirect/failed fetch). Warm, wait, retry.
+        warm();
+        return new Promise(function (resolve) { setTimeout(resolve, 2500); })
+          .then(function () { return postWithRetry(path, body, tries - 1); });
+      }
+      throw err;
+    });
   }
 
-  var warmed = false;
-  var currentAudio = null;
-  var speaking = false;
-
-  // ---- Voice output: ask the server to speak `text` in Mary's voice -------
+  // ---- Voice: speak `text` via /tts ---------------------------------------
   function speak(text) {
-    return fetch(BASE + '/tts', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + TOKEN
-      },
-      body: JSON.stringify({ text: text })
-    }).then(function (res) {
-      if (!res.ok) throw new Error('tts ' + res.status);
-      return res.blob();
-    }).then(function (blob) {
-      stopAudio();
-      var url = URL.createObjectURL(blob);
-      var a = new Audio(url);
-      a.onended = function () { URL.revokeObjectURL(url); speaking = false; setTalking(false); };
-      currentAudio = a;
-      speaking = true;
-      setTalking(true);
-      return a.play().catch(function () { /* autoplay blocked until a gesture */ });
-    }).catch(function (e) {
-      speaking = false; setTalking(false);
-      console.warn('[Mary] voice error:', e.message);
-    });
+    return postWithRetry('/tts', { text: text }, 1)
+      .then(function (res) { return res.blob(); })
+      .then(function (blob) {
+        stopAudio();
+        var url = URL.createObjectURL(blob);
+        var a = new Audio(url);
+        a.onended = function () { URL.revokeObjectURL(url); setTalking(false); };
+        currentAudio = a;
+        setTalking(true);
+        return a.play().catch(function (e) {
+          // Autoplay blocked (no gesture). Surface it instead of failing silent.
+          setTalking(false);
+          setStatus('Tap anywhere to let Mary speak.');
+          armAudioUnlock();
+          console.warn('[Mary] autoplay blocked:', e && e.message);
+        });
+      })
+      .catch(function (e) {
+        setTalking(false);
+        console.warn('[Mary] voice error:', e && e.message);
+      });
+  }
+
+  // Browsers need a gesture before audio can play. Arm a one-time unlock so the
+  // next tap anywhere lets her voice through.
+  function armAudioUnlock() {
+    if (audioUnlocked) return;
+    var unlock = function () {
+      audioUnlocked = true;
+      document.removeEventListener('pointerdown', unlock);
+      setStatus('');
+    };
+    document.addEventListener('pointerdown', unlock, { once: true });
   }
 
   function stopAudio() {
     if (currentAudio) { try { currentAudio.pause(); } catch (e) {} currentAudio = null; }
-    speaking = false; setTalking(false);
+    setTalking(false);
   }
 
-  // ---- Warm the server on open so the first real reply isn't a cold start --
-  function warm() {
-    if (warmed) return;
-    warmed = true;
-    fetch(BASE + '/warm').catch(function () { warmed = false; });
+  // ---- Brain: ask /ask, then speak the reply ------------------------------
+  function ask(question) {
+    setThinking(true);
+    postWithRetry('/ask', { question: question }, 1)
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        setThinking(false);
+        var reply = (data && data.reply) || "Say that again?";
+        addLine('mary', reply);
+        speak(reply);
+      })
+      .catch(function (e) {
+        setThinking(false);
+        addLine('mary', "I'm waking up — give me a moment and ask again.");
+        console.warn('[Mary] brain error:', e && e.message);
+      });
   }
 
-  // ---- A reply = scripted text + spoken voice + on-screen caption ---------
-  function reply(userText) {
-    var text = persona.respond(userText);
-    addLine('mary', text);
-    speak(text);
-  }
-
-  // ---- Speech recognition (optional; typed input always works) ------------
+  // ---- Speech recognition (optional; typing always works) -----------------
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   var recog = null, listening = false;
-
   function startListening() {
-    if (!SR) { addLine('sys', 'Voice input is not supported in this browser — type to me instead.'); return; }
+    if (!SR) { addLine('sys', 'Voice input is not supported here — type to me instead.'); return; }
     if (listening) return;
-    recog = new SR();
-    recog.lang = 'en-GB';
-    recog.interimResults = false;
-    recog.maxAlternatives = 1;
-    recog.onresult = function (e) {
-      var said = e.results[0][0].transcript;
-      addLine('you', said);
-      reply(said);
-    };
+    recog = new SR(); recog.lang = 'en-GB'; recog.interimResults = false; recog.maxAlternatives = 1;
+    recog.onresult = function (e) { var said = e.results[0][0].transcript; addLine('you', said); ask(said); };
     recog.onend = function () { listening = false; setMicActive(false); };
     recog.onerror = function () { listening = false; setMicActive(false); };
     try { recog.start(); listening = true; setMicActive(true); } catch (e) {}
@@ -102,7 +134,9 @@
   function stopListening() { if (recog && listening) { try { recog.stop(); } catch (e) {} } }
 
   // ---- UI ------------------------------------------------------------------
-  var root, panel, log, micBtn, launcher;
+  var root, panel, log, micBtn, launcher, statusEl, chipsEl;
+
+  var SUGGESTIONS = ['What are you?', 'Why were you built?', 'Who made you?', "What's next?"];
 
   function build() {
     root = document.createElement('div');
@@ -118,12 +152,14 @@
           '<button class="mary-close" aria-label="Close">\u00d7</button>' +
         '</header>' +
         '<div class="mary-log" aria-live="polite"></div>' +
+        '<div class="mary-chips"></div>' +
+        '<p class="mary-status" aria-live="polite"></p>' +
         '<form class="mary-compose">' +
           '<button type="button" class="mary-mic" aria-label="Speak to Mary" title="Speak">\ud83c\udf99\ufe0f</button>' +
-          '<input class="mary-input" type="text" placeholder="Ask Mary\u2026 or tap the mic" autocomplete="off" />' +
-          '<button type="submit" class="mary-send" aria-label="Send">Send</button>' +
+          '<input class="mary-input" type="text" placeholder="Ask Mary anything\u2026" autocomplete="off" />' +
+          '<button type="submit" class="mary-send">Send</button>' +
         '</form>' +
-        '<p class="mary-foot">A scripted demo of Mary\u2019s voice. Not medical advice.</p>' +
+        '<p class="mary-foot">A live demo of Mary\u2019s voice. Not medical advice.</p>' +
       '</section>';
     document.body.appendChild(root);
 
@@ -131,6 +167,8 @@
     panel = root.querySelector('.mary-panel');
     log = root.querySelector('.mary-log');
     micBtn = root.querySelector('.mary-mic');
+    statusEl = root.querySelector('.mary-status');
+    chipsEl = root.querySelector('.mary-chips');
 
     launcher.addEventListener('click', open);
     root.querySelector('.mary-close').addEventListener('click', close);
@@ -140,12 +178,35 @@
       var input = root.querySelector('.mary-input');
       var v = input.value.trim();
       if (!v) return;
-      addLine('you', v);
-      input.value = '';
-      reply(v);
+      addLine('you', v); input.value = ''; ask(v);
     });
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && !panel.hidden) close();
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) close(); });
+
+    // Let ANY launcher on the page (e.g. a button in the MARY section) open it.
+    document.addEventListener('click', function (e) {
+      var t = e.target.closest && e.target.closest('[data-mary-open]');
+      if (t) { e.preventDefault(); open(); }
+    });
+    // Warm when the MARY section scrolls into view (strategy A).
+    observeMarySection();
+  }
+
+  function observeMarySection() {
+    var target = document.querySelector('[data-mary-section], #proj-mary-title, .mary-logo');
+    if (!target || !('IntersectionObserver' in window)) return;
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) { if (en.isIntersecting) { warm(); io.disconnect(); } });
+    }, { threshold: 0.2 });
+    io.observe(target);
+  }
+
+  function renderChips() {
+    chipsEl.innerHTML = '';
+    SUGGESTIONS.forEach(function (q) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'mary-chip'; b.textContent = q;
+      b.addEventListener('click', function () { addLine('you', q); ask(q); });
+      chipsEl.appendChild(b);
     });
   }
 
@@ -157,34 +218,31 @@
     warm();
     if (!opened) {
       opened = true;
-      var g = persona.greeting();
-      addLine('mary', g);
-      // Speaking requires a user gesture; this click counts, so greet aloud.
-      speak(g);
+      renderChips();
+      var greeting = "I'm Mary. The voice, at least. Ask me what I'm for \u2014 or who built me.";
+      addLine('mary', greeting);
+      audioUnlocked = true;   // this click is the gesture
+      speak(greeting);
     }
   }
   function close() {
     panel.hidden = true;
     launcher.setAttribute('aria-expanded', 'false');
     root.classList.remove('mary-open');
-    stopAudio();
-    stopListening();
+    stopAudio(); stopListening();
   }
 
   function addLine(who, text) {
     var el = document.createElement('div');
     el.className = 'mary-line mary-' + who;
     el.textContent = text;
-    log.appendChild(el);
-    log.scrollTop = log.scrollHeight;
+    log.appendChild(el); log.scrollTop = log.scrollHeight;
   }
-
+  function setStatus(t) { if (statusEl) statusEl.textContent = t || ''; }
+  function setThinking(on) { setStatus(on ? 'Mary is thinking\u2026' : ''); }
   function setMicActive(on) { if (micBtn) micBtn.classList.toggle('active', on); }
   function setTalking(on) { if (root) root.classList.toggle('mary-talking', on); }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', build);
-  } else {
-    build();
-  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
+  else build();
 })();
