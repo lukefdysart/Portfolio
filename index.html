@@ -670,5 +670,18 @@
   <script src="assets/js/mimic.js"></script>
   <script src="assets/js/logs.js"></script>
   <script src="assets/js/tabs.js"></script>
+
+  <!-- MARY voice widget (voice-only demo; persona is scripted, brain stays server-side) -->
+  <script>
+    // Voice server config. The token is a public speed-bump, NOT a secret —
+    // the real protection is server-side CORS + per-IP rate limiting. Rotate
+    // it before heavy traffic. (Set to the current Modal MARY_API_TOKEN.)
+    window.MARY_CFG = {
+      base: 'https://lukefdysart--mary-voice-web.us-east.modal.run',
+      token: 'marytest12345'
+    };
+  </script>
+  <script src="assets/js/mary-persona.js"></script>
+  <script src="assets/js/mary-widget.js"></script>
 </body>
 </html>
