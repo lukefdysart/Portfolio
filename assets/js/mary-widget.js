@@ -56,7 +56,7 @@
 
   // Submit a job and resolve with the finished result object. Polls /result
   // every POLL_MS up to POLL_MAX tries (covers a cold A100/14B start).
-  var POLL_MS = 1800, POLL_MAX = 60;   // ~108s ceiling for a cold start
+  var POLL_MS = 1800, POLL_MAX = 120;  // ~216s ceiling — covers a cold A100+14B first call
   function submitJob(path, body, kind) {
     return post(path, body).then(function (data) {
       // Inline answer (e.g. medical deflection) — no job to poll.
@@ -249,10 +249,20 @@
     if (!opened) {
       opened = true;
       renderChips();
-      var greeting = "I'm Mary. The voice, at least. Ask me what I'm for \u2014 or who built me.";
-      addLine('mary', greeting);
-      audioUnlocked = true;   // this click is the gesture
-      speak(greeting);
+      audioUnlocked = true;   // this click is the gesture that lets audio play
+      // Greeting comes from the server's approved anchor (?greeting=1) — instant,
+      // no brain/cold-start. Fall back to a local line if the call fails.
+      post('/ask?greeting=1', {})
+        .then(function (d) {
+          var g = (d && d.reply) || "Hello. I'm Mary. I imagine you have a few questions.";
+          addLine('mary', g);
+          speak(g);
+        })
+        .catch(function () {
+          var g = "Hello. I'm Mary. I imagine you have a few questions.";
+          addLine('mary', g);
+          speak(g);
+        });
     }
   }
   function close() {
