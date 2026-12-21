@@ -39,12 +39,18 @@
   window.MARY_WARM = warm;   // index.html calls this when MARY scrolls into view
 
   // ---- fetch with one cold-start retry ------------------------------------
+  // SIMPLE REQUEST on purpose: Content-Type text/plain + token in the body (not
+  // an Authorization header). Custom headers / application/json would trigger a
+  // CORS preflight (OPTIONS), which Modal's edge was 303-redirecting before the
+  // server could answer — that's why the voice never played. A simple request
+  // has no preflight, so the POST goes straight through.
   function postWithRetry(path, body, tries) {
     tries = tries == null ? 1 : tries;
+    var withToken = Object.assign({ token: TOKEN }, body);
     return fetch(BASE + path, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + TOKEN },
-      body: JSON.stringify(body)
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify(withToken)
     }).then(function (res) {
       if (!res.ok) throw new Error(path + ' ' + res.status);
       return res;
