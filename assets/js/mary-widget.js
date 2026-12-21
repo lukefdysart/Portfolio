@@ -3,7 +3,7 @@
    ------------------------------------------------------------
    MARY converses for real: her REPLY TEXT comes from the server brain
    (POST /ask, a small instruct LLM in her persona — handles typos, improvises,
-   refuses medical advice), and her VOICE comes from POST /tts (the cloned
+   refuses medical advice), and her VOICE comes from POST /say (the cloned
    voice). No valuable logic ships to the browser; the brain + knowledge live
    server-side.
 
@@ -59,11 +59,22 @@
     });
   }
 
-  // ---- Voice: speak `text` via /tts ---------------------------------------
+  // base64 -> Blob. /say returns audio as base64 inside JSON, which (unlike the
+  // binary /tts) survives Modal's proxy to the browser without a 303.
+  function b64ToBlob(b64, mime) {
+    var bin = atob(b64);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: mime || 'audio/wav' });
+  }
+
+  // ---- Voice: speak `text` via /say (JSON + base64) -----------------------
   function speak(text) {
-    return postWithRetry('/tts', { text: text }, 1)
-      .then(function (res) { return res.blob(); })
-      .then(function (blob) {
+    return postWithRetry('/say', { text: text }, 1)
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        if (!data || !data.audio_b64) throw new Error('no audio');
+        var blob = b64ToBlob(data.audio_b64, data.mime);
         stopAudio();
         var url = URL.createObjectURL(blob);
         var a = new Audio(url);
