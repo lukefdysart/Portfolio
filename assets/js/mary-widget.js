@@ -24,19 +24,33 @@
 
   if (!BASE) { console.warn('[Mary] MARY_CFG.base not set; widget disabled.'); return; }
 
-  var warmed = false, warming = false;
+  var voiceWarmed = false, voiceWarming = false;   // cheap T4 voice worker
+  var bothWarmed = false, bothWarming = false;     // voice + A100 brain
   var currentAudio = null;
   var audioUnlocked = false;
 
-  // ---- Warm the GPU (called on view + on open) ----------------------------
-  function warm() {
-    if (warmed || warming) return;
-    warming = true;
-    fetch(BASE + '/warm', { method: 'GET' })
-      .then(function () { warmed = true; warming = false; })
-      .catch(function () { warming = false; });
+  // ---- Warming strategy ---------------------------------------------------
+  // On VIEW we warm ONLY the cheap voice (warmVoice): the greeting + every broad
+  // question are server-side ANCHORS with no brain call, so the voice is all
+  // that's needed to answer instantly — and warming the expensive A100 brain on
+  // every page view would cost real money for visitors who never open the panel.
+  // On OPEN (intent to converse) we warm BOTH, so the A100 is ready just-in-time
+  // for a possible off-anchor follow-up.
+  function warmVoice() {
+    if (voiceWarmed || voiceWarming || bothWarmed) return;
+    voiceWarming = true;
+    fetch(BASE + '/warm?voice=1', { method: 'GET' })
+      .then(function () { voiceWarmed = true; voiceWarming = false; })
+      .catch(function () { voiceWarming = false; });
   }
-  window.MARY_WARM = warm;   // index.html calls this when MARY scrolls into view
+  function warmAll() {
+    if (bothWarmed || bothWarming) return;
+    bothWarming = true;
+    fetch(BASE + '/warm', { method: 'GET' })
+      .then(function () { bothWarmed = true; voiceWarmed = true; bothWarming = false; })
+      .catch(function () { bothWarming = false; });
+  }
+  window.MARY_WARM = warmVoice;   // index.html calls this when MARY scrolls into view
 
   // ---- Job pattern: POST to spawn, then poll /result ----------------------
   // Every call is a SIMPLE request (text/plain + token in body) so there's no
@@ -56,7 +70,12 @@
 
   // Submit a job and resolve with the finished result object. Polls /result
   // every POLL_MS up to POLL_MAX tries (covers a cold A100/14B start).
-  var POLL_MS = 1800, POLL_MAX = 120;  // ~216s ceiling — covers a cold A100+14B first call
+  // The server's /result LONG-POLLS (holds the connection ~25s and returns the
+  // instant the job finishes), so a successful poll comes back as soon as MARY is
+  // ready — not on a fixed tick. POLL_MS is just the gap before RE-polling after a
+  // 'pending' return, so keep it short. POLL_MAX * ~25s long-poll comfortably
+  // covers even a cold A100+14B first call.
+  var POLL_MS = 300, POLL_MAX = 12;
   function submitJob(path, body, kind) {
     return post(path, body).then(function (data) {
       // Inline answer (e.g. medical deflection) — no job to poll.
@@ -225,7 +244,7 @@
     var target = document.querySelector('[data-mary-section], #proj-mary-title, .mary-logo');
     if (!target || !('IntersectionObserver' in window)) return;
     var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) { if (en.isIntersecting) { warm(); io.disconnect(); } });
+      entries.forEach(function (en) { if (en.isIntersecting) { warmVoice(); io.disconnect(); } });
     }, { threshold: 0.2 });
     io.observe(target);
   }
@@ -245,7 +264,7 @@
     panel.hidden = false;
     launcher.setAttribute('aria-expanded', 'true');
     root.classList.add('mary-open');
-    warm();
+    warmAll();
     if (!opened) {
       opened = true;
       renderChips();
