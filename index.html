@@ -671,9 +671,12 @@
   <script src="assets/js/logs.js"></script>
   <script src="assets/js/tabs.js"></script>
 
-  <!-- MARY voice widget. Reply text from /ask (14B grounded brain), voice from
-       /say. Token is a public speed-bump (CORS + rate-limit are the real guard);
-       rotate before heavy traffic. -->
+  <!-- MARY voice widget — TEMPORARILY DISABLED (Luke paused it while not actively
+       working on it). The widget code + config are kept here, just not loaded, so
+       re-enabling is only uncommenting these two blocks. Nothing else references
+       them, so with these commented out no widget renders and no calls are made.
+       Rotate the token before re-enabling for real traffic. -->
+  <!--
   <script>
     window.MARY_CFG = {
       base: 'https://lukefdysart--mary-voice-web.us-east.modal.run',
@@ -681,5 +684,7 @@
     };
   </script>
   <script src="assets/js/mary-widget.js"></script>
+  -->
+
 </body>
 </html>
