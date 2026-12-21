@@ -671,9 +671,9 @@
   <script src="assets/js/logs.js"></script>
   <script src="assets/js/tabs.js"></script>
 
-  <!-- MARY voice widget — TEMPORARILY DISABLED while the brain/voice are being
-       rebuilt (14B grounded brain + /say voice fix + MARY showcase section).
-       Files remain in assets/js/; re-enable by restoring the two tags below.
+  <!-- MARY voice widget. Reply text from /ask (14B grounded brain), voice from
+       /say. Token is a public speed-bump (CORS + rate-limit are the real guard);
+       rotate before heavy traffic. -->
   <script>
     window.MARY_CFG = {
       base: 'https://lukefdysart--mary-voice-web.us-east.modal.run',
@@ -681,6 +681,5 @@
     };
   </script>
   <script src="assets/js/mary-widget.js"></script>
-  -->
 </body>
 </html>
