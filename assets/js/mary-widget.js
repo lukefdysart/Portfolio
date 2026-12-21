@@ -38,35 +38,51 @@
   }
   window.MARY_WARM = warm;   // index.html calls this when MARY scrolls into view
 
-  // ---- fetch with one cold-start retry ------------------------------------
-  // SIMPLE REQUEST on purpose: Content-Type text/plain + token in the body (not
-  // an Authorization header). Custom headers / application/json would trigger a
-  // CORS preflight (OPTIONS), which Modal's edge was 303-redirecting before the
-  // server could answer — that's why the voice never played. A simple request
-  // has no preflight, so the POST goes straight through.
-  function postWithRetry(path, body, tries) {
-    tries = tries == null ? 1 : tries;
+  // ---- Job pattern: POST to spawn, then poll /result ----------------------
+  // Every call is a SIMPLE request (text/plain + token in body) so there's no
+  // CORS preflight, and each HTTP hop is fast — so we never hit Modal's 150s
+  // window that was triggering the 303 that killed the voice. A cold GPU just
+  // means we poll a few more times (with a 'waking up' state), not a failure.
+  function post(path, body) {
     var withToken = Object.assign({ token: TOKEN }, body);
     return fetch(BASE + path, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain' },
+      method: 'POST', headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify(withToken)
     }).then(function (res) {
       if (!res.ok) throw new Error(path + ' ' + res.status);
-      return res;
-    }).catch(function (err) {
-      if (tries > 0) {
-        // Likely a cold container (redirect/failed fetch). Warm, wait, retry.
-        warm();
-        return new Promise(function (resolve) { setTimeout(resolve, 2500); })
-          .then(function () { return postWithRetry(path, body, tries - 1); });
-      }
-      throw err;
+      return res.json();
     });
   }
 
-  // base64 -> Blob. /say returns audio as base64 inside JSON, which (unlike the
-  // binary /tts) survives Modal's proxy to the browser without a 303.
+  // Submit a job and resolve with the finished result object. Polls /result
+  // every POLL_MS up to POLL_MAX tries (covers a cold A100/14B start).
+  var POLL_MS = 1800, POLL_MAX = 60;   // ~108s ceiling for a cold start
+  function submitJob(path, body, kind) {
+    return post(path, body).then(function (data) {
+      // Inline answer (e.g. medical deflection) — no job to poll.
+      if (data && data.done) return data;
+      if (!data || !data.job_id) throw new Error('no job_id');
+      var id = data.job_id;
+      return new Promise(function (resolve, reject) {
+        var n = 0;
+        (function poll() {
+          n++;
+          fetch(BASE + '/result/' + encodeURIComponent(id) + '?kind=' + kind)
+            .then(function (r) { return r.json(); })
+            .then(function (out) {
+              if (out && out.status === 'done') return resolve(out);
+              if (n >= POLL_MAX) return reject(new Error('timeout'));
+              setTimeout(poll, POLL_MS);
+            })
+            .catch(function () {
+              if (n >= POLL_MAX) return reject(new Error('poll failed'));
+              setTimeout(poll, POLL_MS);
+            });
+        })();
+      });
+    });
+  }
+
   function b64ToBlob(b64, mime) {
     var bin = atob(b64);
     var bytes = new Uint8Array(bin.length);
@@ -74,10 +90,9 @@
     return new Blob([bytes], { type: mime || 'audio/wav' });
   }
 
-  // ---- Voice: speak `text` via /say (JSON + base64) -----------------------
+  // ---- Voice: spawn /say, poll, then play ---------------------------------
   function speak(text) {
-    return postWithRetry('/say', { text: text }, 1)
-      .then(function (res) { return res.json(); })
+    return submitJob('/say', { text: text }, 'say')
       .then(function (data) {
         if (!data || !data.audio_b64) throw new Error('no audio');
         var blob = b64ToBlob(data.audio_b64, data.mime);
@@ -88,7 +103,6 @@
         currentAudio = a;
         setTalking(true);
         return a.play().catch(function (e) {
-          // Autoplay blocked (no gesture). Surface it instead of failing silent.
           setTalking(false);
           setStatus('Tap anywhere to let Mary speak.');
           armAudioUnlock();
@@ -118,11 +132,10 @@
     setTalking(false);
   }
 
-  // ---- Brain: ask /ask, then speak the reply ------------------------------
+  // ---- Brain: spawn /ask, poll, then speak the reply ----------------------
   function ask(question) {
     setThinking(true);
-    postWithRetry('/ask', { question: question }, 1)
-      .then(function (res) { return res.json(); })
+    submitJob('/ask', { question: question }, 'ask')
       .then(function (data) {
         setThinking(false);
         var reply = (data && data.reply) || "Say that again?";
@@ -131,7 +144,7 @@
       })
       .catch(function (e) {
         setThinking(false);
-        addLine('mary', "I'm waking up — give me a moment and ask again.");
+        addLine('mary', "Still warming up on my end. Give me a few seconds and ask again.");
         console.warn('[Mary] brain error:', e && e.message);
       });
   }
