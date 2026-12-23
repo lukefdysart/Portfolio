@@ -20,10 +20,12 @@
   --accent-cyan: #bbd6e4;    /* soft blue tint */
   --accent-3: #b76e54;       /* muted coral (secondary, sparingly) */
 
-  /* MARY's secondary identity, derived from her logo gradient (#8273FF -> #5B6CFF). */
-  --mary: #6b5be6;           /* MARY violet — accents, lines, borders */
-  --mary-ink: #4a3fb0;       /* darker violet — readable violet TEXT on cream */
-  --mary-soft: #efecfb;      /* faint violet tint — subtle section shading */
+  /* MARY's secondary identity, derived from her logo gradient (#8273FF -> #5B6CFF).
+     Refined to the approved art-direction palette; scoped to her page + preview. */
+  --mary: #7973ef;           /* primary purple (accents, lines, borders, hover) */
+  --mary-ink: #5145b8;       /* deep violet — accessible text + primary buttons on ivory */
+  --mary-soft: #edeaf8;      /* soft lavender — selected interactive / section surfaces */
+  --mary-tint: #f6f4fc;      /* barely-there lavender wash for large surfaces */
 
   --border: #e0d9c8;         /* warm hairline */
   --shadow: 0 12px 34px -14px rgba(41, 45, 56, 0.22);
@@ -1227,32 +1229,97 @@ a { color: inherit; text-decoration: none; }
 .detail-page .detail-section:first-of-type { margin-top: 34px; }
 
 /* ---- MARY purple identity (page-scoped; derived from her logo) ---- */
-/* engineering areas: purple accent line instead of gold */
+/* ============================================================
+   MARY ART DIRECTION — purple identity, SCOPED to her page + preview.
+   Ivory background + charcoal type stay; gold is reserved for global nav.
+   Scoping under [data-mary-section] (page) + .project-mary (Eng preview) means
+   MIMIC's blue and the rest of the portfolio are untouched.
+   ============================================================ */
+
+/* --- Hero: charcoal title, violet acronym, VIOLET tagline (was blue) --- */
+[data-mary-section] .detail-kicker { color: var(--mary-ink); }
+/* Override the shared blue .detail-subtitle -> muted violet, ONLY on MARY's page.
+   MIMIC keeps --accent-2 blue because it isn't inside [data-mary-section]. */
+[data-mary-section] .detail-subtitle { color: var(--mary-ink); }
+
+/* Mission statement: a deliberate introduction, not an oversized quote. */
+.mary-thesis {
+  font-family: var(--font-display, 'Fraunces', serif);
+  font-size: clamp(1.1rem, 1.9vw, 1.35rem); font-weight: 500; line-height: 1.5;
+  color: var(--text); max-width: 58ch; margin: 14px 0 20px;
+  padding-left: 16px; border-left: 2px solid var(--mary);
+}
+
+/* Tighten hero rhythm: smaller gaps title->acronym->tagline->mission->meta. */
+[data-mary-section] .detail-title { margin-bottom: 6px; }
+[data-mary-section] .detail-kicker { margin: 0 0 4px; }
+[data-mary-section] .detail-subtitle { margin-bottom: 16px; }
+.mary-facts { margin: 18px 0 18px; }
+
+/* --- Engineering grid: thin violet rule, charcoal titles, neutral body --- */
 .mary-focus-item { border-top-color: var(--mary); }
-/* the hero thesis rule + the subsection rule pick up the violet */
-.mary-thesis { border-left-color: var(--mary); }
-.mary-subhead { border-top-color: var(--border); }   /* keep hairline neutral */
-/* mentor bullet dots + timeline/role labels in readable darker violet */
+.mary-focus-item h3 { color: var(--text); }   /* charcoal titles (§4) */
+.mary-concept-note { font-size: 0.84rem !important; color: var(--text-faint) !important;
+  font-style: italic; margin-bottom: 18px !important; }
+
+/* --- R&D / mentorship: violet role labels + bullets, neutral text --- */
+.mary-subhead { border-top-color: var(--border); }
 .mary-mentor li::before { background: var(--mary); }
 .mary-person-role { color: var(--mary-ink) !important; }
 .mary-timeline span { color: var(--mary-ink); }
-.mary-focus-item h3 { color: var(--mary-ink); }
-/* kicker (acronym expansion under the title) in MARY violet */
-.detail-kicker { color: var(--mary-ink); }
-/* subtle violet wash on the Meet MARY block so the demo reads as 'hers' */
-#meet-mary { background: var(--mary-soft); border-radius: var(--radius);
-  padding: 26px 24px; border-top: 2px solid var(--mary); }
-/* the voice widget's gold accents shift to MARY violet (widget only renders on
-   her page, so this is effectively page-scoped) */
-.mary-warm.is-ready { background: var(--mary); color: #fff; }
-.mary-chip:hover { border-color: var(--mary); color: var(--mary-ink); }
+
+/* --- Meet MARY: the page's distinct interactive moment (subtle lavender) --- */
+#meet-mary { background: var(--mary-tint); border: 1px solid var(--mary-soft);
+  border-top: 2px solid var(--mary); border-radius: var(--radius);
+  padding: 28px 26px; }
+
+/* --- "Talk to MARY" primary action = deep violet (not gold) --- */
+[data-mary-section] .btn-primary,
+.mary-widget .btn-primary, .mary-send {
+  background: var(--mary-ink); color: #fff;
+  box-shadow: 0 8px 22px -10px var(--mary-ink);
+}
+[data-mary-section] .btn-primary:hover,
+.mary-widget .btn-primary:hover, .mary-send:hover {
+  box-shadow: 0 12px 30px -10px var(--mary-ink); transform: translateY(-2px);
+}
+[data-mary-section] .btn-ghost:hover { border-color: var(--mary); color: var(--mary-ink); }
+
+/* --- Widget as a natural extension of MARY (ivory surface, violet interactions) --- */
+.mary-launch { background: var(--mary-ink) !important; }   /* floating launcher */
 .mary-orb { background: radial-gradient(circle at 35% 30%, #8273FF, #5B6CFF 70%);
-  box-shadow: 0 0 0 0 rgba(107,91,230,.5); }
+  box-shadow: 0 0 0 0 rgba(121,115,239,.5); }
 .mary-talking .mary-orb { animation: maryPulseViolet 1.1s ease-in-out infinite; }
 @keyframes maryPulseViolet {
-  0%,100% { box-shadow: 0 0 0 0 rgba(107,91,230,.45); }
-  50% { box-shadow: 0 0 0 7px rgba(107,91,230,0); }
+  0%,100% { box-shadow: 0 0 0 0 rgba(121,115,239,.45); }
+  50% { box-shadow: 0 0 0 7px rgba(121,115,239,0); }
 }
-/* one-time 'conceptual / under development' note above the engineering grid */
-.mary-concept-note { font-size: 0.86rem !important; color: var(--text-faint) !important;
-  font-style: italic; margin-bottom: 18px !important; }
+/* Conversation bubbles: MARY soft lavender, visitor deep violet (not gold — gold
+   is reserved for global nav). Charcoal/white text keeps contrast strong. */
+.mary-line.mary-mary { background: var(--mary-soft); border-color: #ded8f4; color: var(--text); }
+.mary-line.mary-you { background: var(--mary-ink); color: #fff; }
+.mary-chip:hover { border-color: var(--mary); color: var(--mary-ink); }
+.mary-chip.is-active, .mary-chip:focus-visible { border-color: var(--mary); color: var(--mary-ink); }
+.mary-mic.active { color: var(--mary-ink); }
+.mary-input:focus { border-color: var(--mary); }
+.mary-warm.is-ready { background: var(--mary-ink); color: #fff; }
+/* Semantic states stay as-is: mic activity, errors, 'waking up' status are not
+   recolored to violet so they still read as status, not brand. */
+
+/* --- Engineering-page MARY PREVIEW: match the dedicated page's violet,
+       strip the legacy blue tagline. Scoped to .project-mary so MIMIC/Stories
+       keep gold + blue. --- */
+.project-mary .project-subtitle { color: var(--mary-ink); }   /* was blue --accent-2 */
+.project-mary .project-title-link:hover { color: var(--mary-ink); }
+.project-mary .project-explore { border-bottom-color: var(--mary); }
+.project-mary .project-explore:hover { color: var(--mary-ink); }
+.project-mary .lock-dot { background: var(--mary); }
+.project-mary .btn-ghost:hover { border-color: var(--mary); color: var(--mary-ink); }
+
+/* --- Page rhythm (§9), scoped to MARY: tighten section spacing + keep the
+       dividers but lighter so the page reads as one composition, not stacked
+       essays. Meet MARY has its own surface, so it drops the top divider. --- */
+[data-mary-section] .detail-section { margin-top: 38px; padding-top: 30px; }
+[data-mary-section] #meet-mary { margin-top: 38px; padding-top: 28px; border-top: 2px solid var(--mary); }
+[data-mary-section] #media, [data-mary-section] #dev-logs { margin-top: 30px; padding-top: 26px; }
+[data-mary-section] .detail-section h2 { margin-bottom: 14px; }
