@@ -43,11 +43,13 @@
     fetch(BASE + '/warm?voice=1', { method: 'GET' })
       .then(function (r) { return r.json().catch(function () { return {}; }); })
       .then(function (d) {
-        // The server reports status: "ready" once the voice container is up.
-        voiceWarmed = (d && (d.status === 'ready' || d.voice === true));
+        // "Ready" means the fixed-line audio (greetings + anchors) is cached, so
+        // the common replies are fast regardless of GPU state. cache_ready is the
+        // honest signal; fall back to status/voice if the server didn't send it.
+        voiceWarmed = !!(d && (d.cache_ready || d.status === 'ready'));
         voiceWarming = false;
         setWarmState();
-        // Still spinning up? poll /warm again shortly so the badge flips to ready.
+        // Not primed yet? poll /warm again shortly so the badge flips to ready.
         if (!voiceWarmed) rewarmSoon('voice');
       })
       .catch(function () { voiceWarming = false; setWarmState(); });
@@ -78,7 +80,7 @@
       fetch(BASE + '/warm?voice=1', { method: 'GET' })
         .then(function (r) { return r.json().catch(function () { return {}; }); })
         .then(function (d) {
-          voiceWarmed = (d && (d.status === 'ready' || d.voice === true));
+          voiceWarmed = !!(d && (d.cache_ready || d.status === 'ready'));
           setWarmState();
           if (!voiceWarmed) rewarmSoon(which);
         })
@@ -225,9 +227,11 @@
 
   // ---- Brain: spawn /ask, poll, then speak the reply ----------------------
   // How long we wait for the live brain reply before speaking the server's
-  // in-character FALLBACK line, so a cold brain never leaves the user hanging.
-  // The real reply still plays when it lands (even after the fallback).
-  var BRAIN_DEADLINE_MS = 7000;
+  // in-character FALLBACK line, so a hard question never leaves the user hanging.
+  // The holding line is pre-cached (instant), so we fire it early — it audibly
+  // buys time while the real answer generates. The real reply still plays when
+  // it lands (interrupting the holding line).
+  var BRAIN_DEADLINE_MS = 2500;
 
   var HISTORY_MAX = 6;  // keep the last few turns (server also caps/sanitizes)
 
