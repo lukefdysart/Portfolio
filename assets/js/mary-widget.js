@@ -231,10 +231,17 @@
       });
     }).catch(function (e) {
       // Audio unavailable — show the text, but be HONEST that there's no sound
-      // (don't present a silent 'voice demo' as if it worked). §12.
+      // (don't present a silent 'voice demo' as if it worked). §10/§12.
+      // Concise status; distinguish 'waking up' from a definitive failure.
       setThinking(false);
+      emblem('idle');
       addLine('mary', text);
-      setStatus('Voice is still waking up — tap to retry, or give it a moment.');
+      var msg = (e && /warming|waking|timeout|pending/i.test(e.message || ''))
+        ? 'Voice is waking up.'
+        : 'Voice unavailable. Tap to retry.';
+      setStatus(msg);
+      // Retry = re-speak THIS line (don't re-ask the question). One-shot.
+      lastSpoken = { text: text, rate: rate };
       armAudioUnlock();
       console.warn('[Mary] voice unavailable:', e && e.message);
     });
@@ -250,14 +257,22 @@
     "Hello, I'm MARY. Considering what Luke built me for, it seemed only fitting that I speak for myself."
   ];
 
+  var lastSpoken = null;   // {text, rate} of the most recent line, for retry
+
   // Browsers need a gesture before audio can play. Arm a one-time unlock so the
-  // next tap anywhere lets her voice through.
+  // next tap REPLAYS the last line (retry = re-speak, never re-ask the question).
   function armAudioUnlock() {
-    if (audioUnlocked) return;
+    if (audioUnlocked && !lastSpoken) return;
     var unlock = function () {
       audioUnlocked = true;
       document.removeEventListener('pointerdown', unlock);
       setStatus('');
+      // Re-speak the last line via a fresh /say fetch (text already on screen).
+      if (lastSpoken && lastSpoken.text) {
+        var ls = lastSpoken; lastSpoken = null;
+        fetchAudio(ls.text).then(function (a) { playAudio(a, ls.rate); })
+          .catch(function () { setStatus('Voice unavailable. Tap to retry.'); });
+      }
     };
     document.addEventListener('pointerdown', unlock, { once: true });
   }
@@ -460,10 +475,10 @@
       '<button class="mary-launch" aria-label="Talk to MARY" aria-expanded="false">' +
         '<span class="mary-orb"></span><span class="mary-launch-label">Talk to MARY</span>' +
       '</button>' +
-      '<section class="mary-panel" role="dialog" aria-label="Mary voice assistant" hidden>' +
+      '<section class="mary-panel" role="dialog" aria-label="MARY voice assistant" hidden>' +
         '<header class="mary-head">' +
           '<span class="mary-orb mary-orb-sm"></span>' +
-          '<div class="mary-title"><strong>Mary</strong><em>voice demo</em></div>' +
+          '<div class="mary-title"><strong>MARY</strong><em>voice demo</em></div>' +
           '<span class="mary-warm" aria-live="polite"></span>' +
           '<button class="mary-close" aria-label="Close">\u00d7</button>' +
         '</header>' +
@@ -471,11 +486,11 @@
         '<div class="mary-chips"></div>' +
         '<p class="mary-status" aria-live="polite"></p>' +
         '<form class="mary-compose">' +
-          '<button type="button" class="mary-mic" aria-label="Speak to Mary" title="Speak">\ud83c\udf99\ufe0f</button>' +
-          '<input class="mary-input" type="text" placeholder="Ask Mary anything\u2026" autocomplete="off" />' +
+          '<button type="button" class="mary-mic" aria-label="Speak to MARY" title="Speak">\ud83c\udf99\ufe0f</button>' +
+          '<input class="mary-input" type="text" placeholder="Ask MARY anything\u2026" autocomplete="off" />' +
           '<button type="submit" class="mary-send">Send</button>' +
         '</form>' +
-        '<p class="mary-foot">A live demo of Mary\u2019s voice. Not medical advice.</p>' +
+        '<p class="mary-foot">A live demo of MARY\u2019s voice. Not medical advice.</p>' +
       '</section>';
     document.body.appendChild(root);
 
@@ -610,10 +625,14 @@
   }
 
   function addLine(who, text) {
+    // Only auto-scroll if the user is already near the bottom, so reading back
+    // up through the conversation isn't yanked to the latest line (§11).
+    var nearBottom = (log.scrollHeight - log.scrollTop - log.clientHeight) < 60;
     var el = document.createElement('div');
     el.className = 'mary-line mary-' + who;
     el.textContent = text;
-    log.appendChild(el); log.scrollTop = log.scrollHeight;
+    log.appendChild(el);
+    if (nearBottom) log.scrollTop = log.scrollHeight;
   }
   // Header badge showing whether MARY's voice is ready or still waking up, so
   // the visitor knows when to expect fast spoken replies.
@@ -633,9 +652,17 @@
   }
 
   function setStatus(t) { if (statusEl) statusEl.textContent = t || ''; }
-  function setThinking(on) { setStatus(on ? 'Mary is thinking\u2026' : ''); }
-  function setMicActive(on) { if (micBtn) micBtn.classList.toggle('active', on); }
-  function setTalking(on) { if (root) root.classList.toggle('mary-talking', on); }
+  // Drive the Meet MARY emblem's state (idle/listening/thinking/speaking) so its
+  // animation reflects what MARY is ACTUALLY doing — never a false signal (§4).
+  var emblemEl = null;
+  function emblem(state) {
+    if (emblemEl === null) emblemEl = document.getElementById('mary-emblem') || false;
+    if (!emblemEl) return;
+    emblemEl.setAttribute('data-state', state);
+  }
+  function setThinking(on) { setStatus(on ? 'MARY is thinking\u2026' : ''); if (on) emblem('thinking'); }
+  function setMicActive(on) { if (micBtn) micBtn.classList.toggle('active', on); emblem(on ? 'listening' : 'idle'); }
+  function setTalking(on) { if (root) root.classList.toggle('mary-talking', on); emblem(on ? 'speaking' : 'idle'); }
 
   // Busy = greeting in progress, or an answer is being thought through / spoken.
   // While busy, input (send, mic, chips) is disabled so a visitor can't fire a
