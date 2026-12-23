@@ -152,26 +152,37 @@
     return new Blob([bytes], { type: mime || 'audio/wav' });
   }
 
-  // ---- Voice: spawn /say, poll, then play ---------------------------------
-  // Fetch the synthesized audio for `text` and resolve with a ready-to-play
-  // Audio element (NOT played yet). Returning it unplayed lets the caller start
-  // playback at the SAME moment it prints the text, so voice and text are in
-  // sync instead of the text appearing minutes before the audio.
+  // Build a ready-to-play (not yet playing) Audio element from base64 WAV bytes.
+  function audioFromB64(b64, mime) {
+    var url = URL.createObjectURL(b64ToBlob(b64, mime));
+    var a = new Audio(url);
+    a.onended = function () { URL.revokeObjectURL(url); setTalking(false); };
+    return a;
+  }
+
+  // ---- Voice ---------------------------------------------------------------
+  // Fetch synthesized audio for `text` via /say (used only on the brain path now,
+  // since fixed lines carry their audio inline in the /ask response). Resolves
+  // with a ready-to-play Audio element.
   function fetchAudio(text) {
     return submitJob('/say', { text: text }, 'say').then(function (data) {
       if (!data || !data.audio_b64) throw new Error('no audio');
-      var blob = b64ToBlob(data.audio_b64, data.mime);
-      var url = URL.createObjectURL(blob);
-      var a = new Audio(url);
-      a.onended = function () { URL.revokeObjectURL(url); setTalking(false); };
-      return a;
+      return audioFromB64(data.audio_b64, data.mime);
     });
   }
 
-  // Start playing an already-fetched Audio element.
-  function playAudio(a) {
+  // Start playing an already-fetched Audio element. `rate` is the per-register
+  // playback speed (light delivery lever); preservesPitch keeps the voice from
+  // chipmunking when rate != 1.
+  function playAudio(a, rate) {
     stopAudio();
     currentAudio = a;
+    try {
+      a.preservesPitch = true;
+      a.mozPreservesPitch = true;
+      a.webkitPreservesPitch = true;
+      a.playbackRate = rate && rate > 0 ? rate : 1.0;
+    } catch (e) {}
     setTalking(true);
     return a.play().catch(function (e) {
       setTalking(false);
@@ -181,13 +192,31 @@
     });
   }
 
+  // Play text+audio that arrived TOGETHER in one response (the fixed-line fast
+  // path): print the line and start its cached audio at the same moment, after a
+  // short think-beat. If no audio came (cache miss), fall back to sayTogether.
+  function sayInline(text, b64, mime, rate, minThinkMs) {
+    if (!b64) return sayTogether(text, minThinkMs, rate);
+    setThinking(true);
+    var started = Date.now();
+    var wait = Math.max(0, (minThinkMs || 0) - (Date.now() - started));
+    return new Promise(function (resolve) {
+      setTimeout(function () {
+        setThinking(false);
+        addLine('mary', text);
+        playAudio(audioFromB64(b64, mime), rate);
+        resolve();
+      }, wait);
+    });
+  }
+
   // Say a line so the TEXT and the VOICE land together. Shows the thinking
   // indicator while the audio is being synthesized, then prints the text and
   // starts playback at the same moment. If audio fails (e.g. a cold voice worker
   // erroring), the text is still shown so the conversation isn't lost.
   // `minThinkMs` holds the thinking beat for at least that long even if the
   // audio is ready instantly, so anchors don't snap in with zero pause.
-  function sayTogether(text, minThinkMs) {
+  function sayTogether(text, minThinkMs, rate) {
     setThinking(true);
     var started = Date.now();
     return fetchAudio(text).then(function (a) {
@@ -196,7 +225,7 @@
         setTimeout(function () {
           setThinking(false);
           addLine('mary', text);
-          playAudio(a);
+          playAudio(a, rate);
           resolve();
         }, wait);
       });
@@ -259,15 +288,17 @@
     setBusy(true);
     post('/ask', { question: question, history: history })
       .then(function (data) {
-        // Inline answer (anchor match or medical/emergency deflection). Still
-        // routed through sayTogether so it gets a think-beat and the text lands
-        // with the voice, not before it.
+        // Inline answer (anchor / redirect / medical / emergency). Audio arrives
+        // IN THIS SAME RESPONSE (cached) — one round-trip, no separate /say. Play
+        // it with the per-register rate after a short think-beat. sayInline falls
+        // back to fetching audio only if the cache missed.
         if (data && data.done) {
           var r = data.reply || "Say that again?";
-          return sayTogether(r, MIN_THINK_MS).then(function () {
-            recordExchange(question, r);
-            setBusy(false);
-          });
+          return sayInline(r, data.audio_b64, data.mime, data.rate, MIN_THINK_MS)
+            .then(function () {
+              recordExchange(question, r);
+              setBusy(false);
+            });
         }
         if (!data || !data.job_id) throw new Error('no job_id');
 
@@ -528,12 +559,12 @@
       // Greeting text + weights live server-side; we pass only the context label.
       // Spoken with text+voice synced, then reveal chips and unlock input.
       post('/ask?greeting=1&ctx=' + encodeURIComponent(ctx), {})
+        .then(function (d) { return d || {}; })
+        .catch(function () { return {}; })
         .then(function (d) {
-          return (d && d.reply) || "Hello, I'm MARY.";
-        })
-        .catch(function () { return "Hello, I'm MARY."; })
-        .then(function (g) {
-          return sayTogether(g, 0).then(function () {
+          var g = d.reply || "Hello, I'm MARY.";
+          // Greeting audio comes inline (cached) — one round-trip.
+          return sayInline(g, d.audio_b64, d.mime, d.rate, 0).then(function () {
             renderChips();     // chips appear only after the intro
             setBusy(false);
             // "Hear MARY's story" — after the greeting, begin the approved name
