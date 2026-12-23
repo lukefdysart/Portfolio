@@ -1025,6 +1025,13 @@ a { color: inherit; text-decoration: none; }
 .mary-title { display: flex; flex-direction: column; line-height: 1.1; flex: 1; }
 .mary-title strong { font-family: var(--font-head); }
 .mary-title em { font-style: normal; font-size: .72rem; color: var(--text-faint); letter-spacing: .3px; }
+/* Voice warm-state badge: tells the visitor when fast spoken replies are ready. */
+.mary-warm { font-size: .68rem; letter-spacing: .3px; padding: 2px 8px; border-radius: 999px;
+  white-space: nowrap; }
+.mary-warm.is-warming { color: var(--text-faint); border: 1px solid var(--border); }
+.mary-warm.is-warming::before { content: '\25CB '; }   /* hollow dot */
+.mary-warm.is-ready { color: var(--accent-ink); background: var(--accent); }
+.mary-warm.is-ready::before { content: '\25CF '; }     /* filled dot */
 .mary-close { background: none; border: 0; font-size: 1.4rem; line-height: 1; color: var(--text-dim); cursor: pointer; }
 
 .mary-log { padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; flex: 1; }

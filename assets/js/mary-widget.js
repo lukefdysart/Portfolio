@@ -39,16 +39,51 @@
   function warmVoice() {
     if (voiceWarmed || voiceWarming || bothWarmed) return;
     voiceWarming = true;
+    setWarmState();
     fetch(BASE + '/warm?voice=1', { method: 'GET' })
-      .then(function () { voiceWarmed = true; voiceWarming = false; })
-      .catch(function () { voiceWarming = false; });
+      .then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (d) {
+        // The server reports status: "ready" once the voice container is up.
+        voiceWarmed = (d && (d.status === 'ready' || d.voice === true));
+        voiceWarming = false;
+        setWarmState();
+        // Still spinning up? poll /warm again shortly so the badge flips to ready.
+        if (!voiceWarmed) rewarmSoon('voice');
+      })
+      .catch(function () { voiceWarming = false; setWarmState(); });
   }
   function warmAll() {
     if (bothWarmed || bothWarming) return;
     bothWarming = true;
+    voiceWarming = true;
+    setWarmState();
     fetch(BASE + '/warm', { method: 'GET' })
-      .then(function () { bothWarmed = true; voiceWarmed = true; bothWarming = false; })
-      .catch(function () { bothWarming = false; });
+      .then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (d) {
+        voiceWarmed = (d && (d.voice === true || d.status === 'ready'));
+        bothWarmed = (d && d.status === 'ready');
+        bothWarming = false; voiceWarming = false;
+        setWarmState();
+        if (!voiceWarmed) rewarmSoon('all');
+      })
+      .catch(function () { bothWarming = false; voiceWarming = false; setWarmState(); });
+  }
+  // If the voice reported still-warming, re-check a few times so the "Ready"
+  // badge appears on its own once the container finishes spinning up.
+  var rewarmTries = 0;
+  function rewarmSoon(which) {
+    if (voiceWarmed || rewarmTries >= 8) return;   // ~8 checks then give up quietly
+    rewarmTries++;
+    setTimeout(function () {
+      fetch(BASE + '/warm?voice=1', { method: 'GET' })
+        .then(function (r) { return r.json().catch(function () { return {}; }); })
+        .then(function (d) {
+          voiceWarmed = (d && (d.status === 'ready' || d.voice === true));
+          setWarmState();
+          if (!voiceWarmed) rewarmSoon(which);
+        })
+        .catch(function () {});
+    }, 2500);
   }
   window.MARY_WARM = warmVoice;   // index.html calls this when MARY scrolls into view
 
@@ -358,6 +393,7 @@
         '<header class="mary-head">' +
           '<span class="mary-orb mary-orb-sm"></span>' +
           '<div class="mary-title"><strong>Mary</strong><em>voice demo</em></div>' +
+          '<span class="mary-warm" aria-live="polite"></span>' +
           '<button class="mary-close" aria-label="Close">\u00d7</button>' +
         '</header>' +
         '<div class="mary-log" aria-live="polite"></div>' +
@@ -482,6 +518,23 @@
     el.textContent = text;
     log.appendChild(el); log.scrollTop = log.scrollHeight;
   }
+  // Header badge showing whether MARY's voice is ready or still waking up, so
+  // the visitor knows when to expect fast spoken replies.
+  function setWarmState() {
+    var el = root && root.querySelector('.mary-warm');
+    if (!el) return;
+    if (voiceWarmed) {
+      el.textContent = 'Ready';
+      el.className = 'mary-warm is-ready';
+    } else if (voiceWarming || bothWarming) {
+      el.textContent = 'Waking up\u2026';
+      el.className = 'mary-warm is-warming';
+    } else {
+      el.textContent = '';
+      el.className = 'mary-warm';
+    }
+  }
+
   function setStatus(t) { if (statusEl) statusEl.textContent = t || ''; }
   function setThinking(on) { setStatus(on ? 'Mary is thinking\u2026' : ''); }
   function setMicActive(on) { if (micBtn) micBtn.classList.toggle('active', on); }
