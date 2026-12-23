@@ -336,7 +336,12 @@
   // ("how do you see", "what makes you different"); leading them to a weak/
   // unready spot is the error. Those still work if a visitor TYPES them (so the
   // generative claim holds), but the chips always point at her strengths.
-  var SUGGESTIONS = ['What are you?', 'Who made you?', 'Why were you built?', 'Why the name Mary?'];
+  // Opening chips for the dedicated MARY page (Luke spec §18): complement the
+  // written page rather than restating it. First two + mission are anchored
+  // (instant, on-brand); "What makes this difficult to build?" is intentionally
+  // live-generation grounded in the approved conceptual info, to show real
+  // generation on a question the page sets up.
+  var SUGGESTIONS = ['Why were you built?', 'Why Mary?', 'What makes this difficult to build?', "What's your mission?"];
 
   // Context-sensitive follow-ups (Luke spec 6). Every entry is anchor-backed, so
   // a tapped chip gets an approved, instant, on-brand answer — never a live-brain
@@ -357,8 +362,8 @@
   // the visitor at the story, not deeper into unready territory.
   function topicOf(q) {
     var s = (q || '').toLowerCase();
-    if (/can you see|see me|what am i holding|identify|recognize|augmented reality|\bar\b|offline|without.*(internet|signal|connection)|walk me through|show me how|what can you (actually|really)? ?do|demonstrate|show me everything|rely on you|safe to use/.test(s)) return 'capability';
-    if (/named|name mean|the name|conscious|why.*(built|exist)/.test(s)) return 'personal';
+    if (/can you see|see me|what am i holding|identify|recognize|augmented reality|\bar\b|offline|without.*(internet|signal|connection)|walk me through|show me how|what can you (actually|really)? ?do|demonstrate|show me everything|rely on you|safe to use|difficult to build|hard to build|makes this difficult|how do you work/.test(s)) return 'capability';
+    if (/named|name mean|the name|why mary|conscious|why.*(built|exist)/.test(s)) return 'personal';
     if (/made|built you|who.*(behind|created)|luke|bongartz|miga/.test(s)) return 'creators';
     if (/next|future|ready|trust|mission|field/.test(s)) return 'future';
     if (/what are you|real|concept|do you do|what is mary/.test(s)) return 'identity';
@@ -453,10 +458,15 @@
     });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) close(); });
 
-    // A trigger inside MARY's own section opens with the "mary" context.
+    // A trigger inside MARY's own section opens with the "mary" context. If it
+    // also carries data-mary-story, intentionally begin the approved name story
+    // once the panel is open (Luke spec 14, "Hear MARY's story").
     document.addEventListener('click', function (e) {
       var t = e.target.closest && e.target.closest('[data-mary-open]');
-      if (t) { e.preventDefault(); open(true); }
+      if (!t) return;
+      e.preventDefault();
+      var wantStory = t.hasAttribute('data-mary-story');
+      open(true, wantStory);
     });
     // Warm when the MARY section scrolls into view (strategy A).
     observeMarySection();
@@ -503,7 +513,7 @@
   }
 
   var opened = false;
-  function open(openedFromMary) {
+  function open(openedFromMary, wantStory) {
     panel.hidden = false;
     launcher.setAttribute('aria-expanded', 'true');
     root.classList.add('mary-open');
@@ -526,8 +536,18 @@
           return sayTogether(g, 0).then(function () {
             renderChips();     // chips appear only after the intro
             setBusy(false);
+            // "Hear MARY's story" — after the greeting, begin the approved name
+            // story as if the visitor had asked (Luke spec 14).
+            if (wantStory) {
+              addLine('you', 'Why the name Mary?');
+              ask('Why the name Mary?');
+            }
           });
         });
+    } else if (wantStory && !busy) {
+      // Already greeted — just tell the name story now.
+      addLine('you', 'Why the name Mary?');
+      ask('Why the name Mary?');
     }
   }
   function close() {

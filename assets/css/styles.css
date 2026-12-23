@@ -1061,3 +1061,94 @@ a { color: inherit; text-decoration: none; }
 .mary-input:disabled, .mary-send:disabled, .mary-mic:disabled,
 .mary-chip:disabled { opacity: .45; cursor: not-allowed; }
 .mary-status { margin: 0; padding: 2px 14px 6px; font-size: .76rem; color: var(--text-faint); text-align: center; min-height: 1em; }
+
+/* ===================================================================
+   MARY flagship project page — editorial, warm/gold palette, no cards
+   =================================================================== */
+/* kicker under the title: the full acronym expansion */
+.detail-kicker {
+  font-family: var(--font-head); font-weight: 500; font-size: 0.95rem;
+  letter-spacing: .4px; color: var(--accent); margin: -2px 0 6px;
+}
+/* hero fact list */
+.mary-facts {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px 28px; margin: 26px 0 26px; padding: 20px 0; max-width: 64ch;
+  border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+}
+.mary-facts div { display: flex; flex-direction: column; gap: 3px; }
+.mary-facts dt {
+  font-family: var(--font-head); font-size: 0.68rem; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 1.2px; color: var(--text-faint);
+}
+.mary-facts dd { margin: 0; color: var(--text); font-size: 0.96rem; }
+
+/* pulled MARY quotations */
+.mary-pull {
+  margin: 8px 0 20px; padding: 4px 0 4px 20px; border-left: 3px solid var(--accent);
+  font-family: var(--font-display, 'Fraunces', serif); font-style: italic;
+  font-size: 1.25rem; line-height: 1.5; color: var(--text); max-width: 60ch;
+}
+.mary-pull cite {
+  display: block; margin-top: 10px; font-style: normal; font-family: var(--font-head);
+  font-size: 0.72rem; font-weight: 600; letter-spacing: 1.4px; text-transform: uppercase;
+  color: var(--accent);
+}
+
+/* engineering focus — four restrained blocks, no dashboard cards */
+.mary-focus {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 26px 32px;
+  margin-top: 8px;
+}
+.mary-focus-item { padding-top: 14px; border-top: 2px solid var(--accent); }
+.mary-focus-item h3 {
+  font-family: var(--font-head); font-size: 1rem; font-weight: 600; margin: 0 0 6px;
+  color: var(--text);
+}
+.mary-focus-item p { margin: 0; color: var(--text-dim); line-height: 1.65; font-size: 0.95rem; }
+
+/* role responsibilities */
+.mary-role { list-style: none; margin: 18px 0 0 0 !important; padding: 0; }
+.mary-role li {
+  position: relative; padding-left: 22px; margin-bottom: 9px; color: var(--text);
+}
+.mary-role li::before {
+  content: ''; position: absolute; left: 0; top: .55em; width: 8px; height: 8px;
+  border-radius: 50%; background: var(--accent);
+}
+
+/* progression timeline (text only, no fabricated dates) */
+.mary-timeline { list-style: none; margin: 16px 0 0 0 !important; padding: 0; }
+.mary-timeline li {
+  display: flex; gap: 14px; align-items: baseline; padding: 10px 0;
+  border-bottom: 1px dashed var(--border); color: var(--text);
+}
+.mary-timeline li:last-child { border-bottom: 0; }
+.mary-timeline span {
+  flex: 0 0 auto; min-width: 128px; font-family: var(--font-head); font-size: 0.74rem;
+  font-weight: 600; letter-spacing: .6px; text-transform: uppercase; color: var(--accent);
+}
+
+/* people behind the project */
+.mary-people {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 24px 30px;
+  margin: 6px 0 18px;
+}
+.mary-person { padding-top: 14px; border-top: 1px solid var(--border); }
+.mary-person h3 { font-family: var(--font-head); font-size: 1.02rem; font-weight: 600; margin: 0 0 2px; }
+.mary-person p { margin: 0 0 3px; color: var(--text-dim); font-size: 0.9rem; line-height: 1.5; }
+.mary-person-role { color: var(--accent) !important; font-weight: 600; font-size: 0.82rem !important;
+  text-transform: uppercase; letter-spacing: .6px; }
+
+/* name-story transcript (accessible alternative to audio) */
+.mary-transcript { margin-top: 16px; max-width: 62ch; }
+.mary-transcript summary {
+  cursor: pointer; font-family: var(--font-head); font-size: 0.82rem; font-weight: 600;
+  letter-spacing: .4px; color: var(--accent);
+}
+.mary-transcript p { margin-top: 12px; font-style: italic; }
+.mary-transcript-attr { font-style: normal !important; color: var(--text-faint) !important;
+  font-size: 0.82rem; }
+
+/* demo disclosure line */
+.mary-demo-note { font-size: 0.82rem !important; color: var(--text-faint) !important; margin-top: 10px; }
