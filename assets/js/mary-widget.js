@@ -243,6 +243,11 @@
     history.push({ role: 'assistant', content: reply });
     if (history.length > HISTORY_MAX) history = history.slice(-HISTORY_MAX);
     askedChips[(question || '').toLowerCase()] = true;
+    // Mark the whole TOPIC answered, so a chip for the same topic isn't
+    // re-suggested even if the visitor phrased it differently (fixes "Why are
+    // you named Mary?" lingering after it was answered).
+    var t = topicOf(question);
+    if (t) answeredTopics[t] = true;
     updateChips(question);
   }
 
@@ -341,11 +346,18 @@
     creators: ['Why were you built?', "What's your mission?", 'Why the name Mary?'],
     future:   ['Are you ready?', 'Why should I trust you?', "What's your mission?"],
     personal: ['Why the name Mary?', 'Why were you built?', 'Who made you?'],
+    // After a capability question MARY had to redirect (she can't see / run AR /
+    // demo offline here), steer firmly back to her story + purpose (Luke spec 10)
+    // rather than toward more unready-capability questions.
+    capability: ['Why were you built?', "What's your mission?", 'Who made you?'],
   };
 
   // Map a just-asked question to a coarse topic, so we can offer related chips.
+  // Capability/demo questions are checked FIRST so that after a redirect we point
+  // the visitor at the story, not deeper into unready territory.
   function topicOf(q) {
     var s = (q || '').toLowerCase();
+    if (/can you see|see me|what am i holding|identify|recognize|augmented reality|\bar\b|offline|without.*(internet|signal|connection)|walk me through|show me how|what can you (actually|really)? ?do|demonstrate|show me everything|rely on you|safe to use/.test(s)) return 'capability';
     if (/named|name mean|the name|conscious|why.*(built|exist)/.test(s)) return 'personal';
     if (/made|built you|who.*(behind|created)|luke|bongartz|miga/.test(s)) return 'creators';
     if (/next|future|ready|trust|mission|field/.test(s)) return 'future';
@@ -356,7 +368,8 @@
   // Conversation history sent to the brain for continuity (spec 8). Capped; the
   // server also sanitizes + clips, so this is a convenience, not a trust boundary.
   var history = [];
-  var askedChips = {};   // questions already asked, so we don't re-suggest them
+  var askedChips = {};      // questions already asked, so we don't re-suggest them
+  var answeredTopics = {};  // topics already covered, so we don't re-suggest the topic
 
   // ---- Greeting context (Luke spec 2) ------------------------------------
   // The browser owns these signals; the server owns the greeting text + weights.
@@ -462,7 +475,11 @@
 
   function renderChips(list) {
     var items = (list || SUGGESTIONS)
-      .filter(function (q) { return !askedChips[q.toLowerCase()]; })
+      .filter(function (q) {
+        if (askedChips[q.toLowerCase()]) return false;
+        var t = topicOf(q);
+        return !(t && answeredTopics[t]);   // drop chips whose topic is answered
+      })
       .slice(0, 4);
     chipsEl.innerHTML = '';
     items.forEach(function (q) {
