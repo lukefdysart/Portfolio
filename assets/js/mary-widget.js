@@ -457,8 +457,8 @@
     root = document.createElement('div');
     root.className = 'mary-widget';
     root.innerHTML =
-      '<button class="mary-launch" aria-label="Talk to Mary" aria-expanded="false">' +
-        '<span class="mary-orb"></span><span class="mary-launch-label">Talk to Mary</span>' +
+      '<button class="mary-launch" aria-label="Talk to MARY" aria-expanded="false">' +
+        '<span class="mary-orb"></span><span class="mary-launch-label">Talk to MARY</span>' +
       '</button>' +
       '<section class="mary-panel" role="dialog" aria-label="Mary voice assistant" hidden>' +
         '<header class="mary-head">' +
@@ -523,6 +523,19 @@
       entries.forEach(function (en) { if (en.isIntersecting) { warmVoice(); io.disconnect(); } });
     }, { threshold: 0.2 });
     io.observe(target);
+
+    // Hide the floating launcher while an in-page "Talk to MARY" CTA is on screen,
+    // so there aren't two competing invitations to the same action (§2).
+    var ctas = document.querySelectorAll('[data-mary-open]');
+    if (ctas.length) {
+      var visible = 0;
+      var cio = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) { visible += en.isIntersecting ? 1 : -1; });
+        if (visible < 0) visible = 0;
+        if (root) root.classList.toggle('mary-cta-visible', visible > 0);
+      }, { threshold: 0.4 });
+      ctas.forEach(function (c) { cio.observe(c); });
+    }
   }
 
   function renderChips(list) {
@@ -639,6 +652,41 @@
     // Grey out chips while busy.
     if (chipsEl) chipsEl.querySelectorAll('.mary-chip').forEach(function (c) { c.disabled = on; });
   }
+
+  // ---- Dedicated origin-story player (Behind the Name) --------------------
+  // Plays MARY's approved name story in her own voice WITHOUT opening the panel.
+  // Uses the same /ask 'name' anchor (which carries inline cached audio), so it
+  // reuses the approved dialogue + API. Honest states: it reports when audio is
+  // unavailable instead of presenting a dead control (§5). Exposed for the page.
+  var storyAudio = null, storyState = 'idle';
+  function maryStory(action, onState) {
+    function emit(s) { storyState = s; if (onState) onState(s); }
+    if (action === 'toggle' && storyAudio && !storyAudio.ended) {
+      if (storyAudio.paused) { storyAudio.play(); emit('playing'); }
+      else { storyAudio.pause(); emit('paused'); }
+      return;
+    }
+    if (action === 'replay' && storyAudio) {
+      try { storyAudio.currentTime = 0; storyAudio.play(); emit('playing'); return; } catch (e) {}
+    }
+    // Fetch the name-story audio fresh (first play, or after it ended).
+    emit('loading');
+    post('/ask', { question: 'Why the name Mary?' })
+      .then(function (d) {
+        if (!d || !d.audio_b64) throw new Error('no audio' + (d && d.reply ? ' (text only)' : ''));
+        var a = audioFromB64(d.audio_b64, d.mime);
+        a.onended = function () { emit('ended'); };
+        storyAudio = a;
+        try { a.preservesPitch = true; a.playbackRate = (d.rate || 1); } catch (e) {}
+        return a.play().then(function () { emit('playing'); });
+      })
+      .catch(function (e) {
+        // Honest failure — don't pretend the demo spoke. §5/§12.
+        emit('unavailable');
+        console.warn('[Mary] story audio unavailable:', e && e.message);
+      });
+  }
+  window.MARY_STORY = maryStory;
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
   else build();
