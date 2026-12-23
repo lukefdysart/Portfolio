@@ -489,15 +489,13 @@
     });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) close(); });
 
-    // A trigger inside MARY's own section opens with the "mary" context. If it
-    // also carries data-mary-story, intentionally begin the approved name story
-    // once the panel is open (Luke spec 14, "Hear MARY's story").
+    // A trigger inside MARY's own section opens the panel with the "mary"
+    // context. (No auto-launched origin story — visitors ask her directly.)
     document.addEventListener('click', function (e) {
       var t = e.target.closest && e.target.closest('[data-mary-open]');
       if (!t) return;
       e.preventDefault();
-      var wantStory = t.hasAttribute('data-mary-story');
-      open(true, wantStory);
+      open(true);
     });
     // Warm when the MARY section scrolls into view (strategy A).
     observeMarySection();
@@ -544,7 +542,7 @@
   }
 
   var opened = false;
-  function open(openedFromMary, wantStory) {
+  function open(openedFromMary) {
     panel.hidden = false;
     launcher.setAttribute('aria-expanded', 'true');
     root.classList.add('mary-open');
@@ -567,18 +565,8 @@
           return sayInline(g, d.audio_b64, d.mime, d.rate, 0).then(function () {
             renderChips();     // chips appear only after the intro
             setBusy(false);
-            // "Hear MARY's story" — after the greeting, begin the approved name
-            // story as if the visitor had asked (Luke spec 14).
-            if (wantStory) {
-              addLine('you', 'Why the name Mary?');
-              ask('Why the name Mary?');
-            }
           });
         });
-    } else if (wantStory && !busy) {
-      // Already greeted — just tell the name story now.
-      addLine('you', 'Why the name Mary?');
-      ask('Why the name Mary?');
     }
   }
   function close() {

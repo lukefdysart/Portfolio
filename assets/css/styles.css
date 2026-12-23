@@ -1152,3 +1152,28 @@ a { color: inherit; text-decoration: none; }
 
 /* demo disclosure line */
 .mary-demo-note { font-size: 0.82rem !important; color: var(--text-faint) !important; margin-top: 10px; }
+
+/* ---- MARY page editorial refinement (condensed) ---- */
+/* central thesis line under the tagline — the page's one emphasized sentence */
+.mary-thesis {
+  font-family: var(--font-display, 'Fraunces', serif); font-size: clamp(1.15rem, 2.2vw, 1.5rem);
+  line-height: 1.5; color: var(--text); max-width: 60ch; margin: 18px 0 26px;
+  padding-left: 18px; border-left: 3px solid var(--accent);
+}
+/* "beyond the battlefield" — quiet, unhurried, not oversized */
+.mary-lede { font-size: 1.1rem; line-height: 1.8; color: var(--text); max-width: 60ch; }
+/* subsection heading inside Creating MARY (Mentorship) */
+.mary-subhead {
+  font-family: var(--font-head); font-size: 1.05rem; font-weight: 600; margin: 34px 0 14px;
+  padding-top: 20px; border-top: 1px solid var(--border);
+}
+/* balanced two-column mentors */
+.mary-mentors {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 28px 36px;
+}
+.mary-mentor h4 { font-family: var(--font-head); font-size: 1rem; font-weight: 600; margin: 0 0 3px; }
+.mary-mentor ul { list-style: none; margin: 8px 0 0 0; padding: 0; }
+.mary-mentor li { color: var(--text-dim); font-size: 0.9rem; line-height: 1.55; margin-bottom: 4px;
+  padding-left: 14px; position: relative; }
+.mary-mentor li::before { content: ''; position: absolute; left: 0; top: .6em; width: 5px; height: 5px;
+  border-radius: 50%; background: var(--accent); }
