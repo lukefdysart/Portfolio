@@ -5,3 +5,9 @@ Thumbs.db
 .vscode/
 .idea/
 node_modules/
+
+# Local-only log Studio — authoring tool, must NEVER deploy to GitHub Pages.
+# Open it locally to record logs; it is intentionally untracked so visitors
+# never receive any recording/authoring code.
+/studio.html
+/assets/js/studio.js
