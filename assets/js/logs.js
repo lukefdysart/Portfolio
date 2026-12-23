@@ -30,6 +30,7 @@
       n: 1,
       title: 'From hand tracking to robotic motion',
       date: 'June 29, 2025',
+      location: 'Vanderbilt',
       project: 'MIMIC',
       blurb: 'A build log for the MIMIC robotic hand — the computer-vision hand-tracking pipeline driving the servo-actuated hand.',
       video: 'assets/img/mimic-log1.mp4',
@@ -41,6 +42,7 @@
       n: 2,
       title: 'Teaching a robotic hand to grasp',
       date: 'July 13, 2025',
+      location: 'Vanderbilt',
       project: 'MIMIC',
       blurb: 'Footage of the MIMIC robotic hand grasping / following along with hand movement.',
       video: 'assets/img/hand-grasping.mp4',
@@ -52,6 +54,7 @@
       n: 3,
       title: 'Stories Illuminated: first light',
       date: '',
+      location: '',
       project: 'Stories',
       blurb: 'Early bench test of the projection-mapped animatronic storybook. Recording coming soon.',
       duration: ''
@@ -60,6 +63,16 @@
 
   var PROJECT_LABEL = {
     MIMIC: 'Project MIMIC', Stories: 'Stories Illuminated', General: 'General'
+  };
+
+  // Per-project signature accent — the HUD frame tints to this so switching
+  // from a MARY log to a MIMIC log visibly shifts the readout color, while the
+  // cream/charcoal base stays constant. Colors mirror each project's logo.
+  var PROJECT_ACCENT = {
+    MIMIC:   '#1f82c7',   // cyan/blue
+    MARY:    '#5B6CFF',   // indigo/purple
+    Stories: '#c79a2f',   // warm amber
+    General: '#c9a34a'    // house gold
   };
 
   // ----------------------------------------------------------
@@ -83,6 +96,22 @@
     var card = document.createElement('article');
     card.className = 'log-card';
     card.setAttribute('data-project', log.project || 'General');
+    // per-project signature accent drives the HUD tint (brackets, REC, entry)
+    var accent = PROJECT_ACCENT[log.project] || PROJECT_ACCENT.General;
+    card.style.setProperty('--log-accent', accent);
+
+    var projLabel = PROJECT_LABEL[log.project] || 'General';
+
+    // HUD overlay: corner brackets + a top "REC" readout (entry / project /
+    // location) — a sci-fi log-entry frame translated into the site's palette.
+    var hud =
+      '<span class="log-bracket tl"></span><span class="log-bracket tr"></span>' +
+      '<span class="log-bracket bl"></span><span class="log-bracket br"></span>' +
+      '<div class="log-readout">' +
+        '<span class="log-rec"><span class="log-rec-dot"></span>' + (hasVideo(log) ? 'REC' : 'STANDBY') + '</span>' +
+        '<span class="log-readout-id">ENTRY ' + pad(log.n) + ' · ' + esc(projLabel.toUpperCase()) + '</span>' +
+      '</div>' +
+      (log.location ? '<span class="log-loc">◉ ' + esc(log.location) + '</span>' : '');
 
     var media =
       '<div class="log-media' + (hasVideo(log) ? ' is-playable' : ' is-empty') +
@@ -91,17 +120,17 @@
         (log.poster
           ? '<img class="log-poster" src="' + esc(log.poster) + '" alt="" loading="lazy" decoding="async" />'
           : '<div class="log-media-bg"></div>') +
+        hud +
         (hasVideo(log)
           ? '<span class="log-play">▶</span>'
           : '<span class="log-soon">Footage coming soon</span>') +
-        '<span class="log-num">LOG ' + pad(log.n) + '</span>' +
         (log.duration ? '<span class="log-dur">' + esc(log.duration) + '</span>' : '') +
       '</div>';
 
     var meta =
       '<div class="log-body">' +
         '<div class="log-tags">' +
-          '<span class="tag">' + esc(PROJECT_LABEL[log.project] || 'General') + '</span>' +
+          '<span class="tag log-proj-tag">' + esc(projLabel) + '</span>' +
           (log.date ? '<span class="log-date">' + esc(log.date) + '</span>' : '') +
         '</div>' +
         '<h3 class="log-title">' + esc(log.title) + '</h3>' +
