@@ -20,6 +20,11 @@
   --accent-cyan: #bbd6e4;    /* soft blue tint */
   --accent-3: #b76e54;       /* muted coral (secondary, sparingly) */
 
+  /* MARY's secondary identity, derived from her logo gradient (#8273FF -> #5B6CFF). */
+  --mary: #6b5be6;           /* MARY violet — accents, lines, borders */
+  --mary-ink: #4a3fb0;       /* darker violet — readable violet TEXT on cream */
+  --mary-soft: #efecfb;      /* faint violet tint — subtle section shading */
+
   --border: #e0d9c8;         /* warm hairline */
   --shadow: 0 12px 34px -14px rgba(41, 45, 56, 0.22);
   --radius: 14px;
@@ -1220,3 +1225,34 @@ a { color: inherit; text-decoration: none; }
 /* tighten the gap between the hero actions and the first section */
 .mary-facts + .project-links { margin-bottom: 8px; }
 .detail-page .detail-section:first-of-type { margin-top: 34px; }
+
+/* ---- MARY purple identity (page-scoped; derived from her logo) ---- */
+/* engineering areas: purple accent line instead of gold */
+.mary-focus-item { border-top-color: var(--mary); }
+/* the hero thesis rule + the subsection rule pick up the violet */
+.mary-thesis { border-left-color: var(--mary); }
+.mary-subhead { border-top-color: var(--border); }   /* keep hairline neutral */
+/* mentor bullet dots + timeline/role labels in readable darker violet */
+.mary-mentor li::before { background: var(--mary); }
+.mary-person-role { color: var(--mary-ink) !important; }
+.mary-timeline span { color: var(--mary-ink); }
+.mary-focus-item h3 { color: var(--mary-ink); }
+/* kicker (acronym expansion under the title) in MARY violet */
+.detail-kicker { color: var(--mary-ink); }
+/* subtle violet wash on the Meet MARY block so the demo reads as 'hers' */
+#meet-mary { background: var(--mary-soft); border-radius: var(--radius);
+  padding: 26px 24px; border-top: 2px solid var(--mary); }
+/* the voice widget's gold accents shift to MARY violet (widget only renders on
+   her page, so this is effectively page-scoped) */
+.mary-warm.is-ready { background: var(--mary); color: #fff; }
+.mary-chip:hover { border-color: var(--mary); color: var(--mary-ink); }
+.mary-orb { background: radial-gradient(circle at 35% 30%, #8273FF, #5B6CFF 70%);
+  box-shadow: 0 0 0 0 rgba(107,91,230,.5); }
+.mary-talking .mary-orb { animation: maryPulseViolet 1.1s ease-in-out infinite; }
+@keyframes maryPulseViolet {
+  0%,100% { box-shadow: 0 0 0 0 rgba(107,91,230,.45); }
+  50% { box-shadow: 0 0 0 7px rgba(107,91,230,0); }
+}
+/* one-time 'conceptual / under development' note above the engineering grid */
+.mary-concept-note { font-size: 0.86rem !important; color: var(--text-faint) !important;
+  font-style: italic; margin-bottom: 18px !important; }
