@@ -163,16 +163,30 @@
   // The real reply still plays when it lands (even after the fallback).
   var BRAIN_DEADLINE_MS = 7000;
 
+  var HISTORY_MAX = 6;  // keep the last few turns (server also caps/sanitizes)
+
+  // Record a finished exchange: push the turns, cap, and refresh the chips to
+  // follow-ups relevant to what was just asked. The holding/fallback line is NOT
+  // recorded as a real answer — only the genuine reply is.
+  function recordExchange(question, reply) {
+    history.push({ role: 'user', content: question });
+    history.push({ role: 'assistant', content: reply });
+    if (history.length > HISTORY_MAX) history = history.slice(-HISTORY_MAX);
+    askedChips[(question || '').toLowerCase()] = true;
+    updateChips(question);
+  }
+
   function ask(question) {
     setThinking(true);
-    post('/ask', { question: question })
+    post('/ask', { question: question, history: history })
       .then(function (data) {
-        // Inline answer (anchor match or medical deflection) — instant, speak it.
+        // Inline answer (anchor match or medical/emergency deflection) — speak it.
         if (data && data.done) {
           setThinking(false);
           var r = data.reply || "Say that again?";
           addLine('mary', r);
           speak(r);
+          recordExchange(question, r);
           return;
         }
         if (!data || !data.job_id) throw new Error('no job_id');
@@ -201,6 +215,7 @@
             // If the fallback is still playing, stop it so the real answer leads.
             if (fallbackSpoken) stopAudio();
             speak(reply);
+            recordExchange(question, reply);
           })
           .catch(function (e) {
             answered = true;
@@ -238,10 +253,36 @@
   // ---- UI ------------------------------------------------------------------
   var root, panel, log, micBtn, launcher, statusEl, chipsEl;
 
-  // First three hit the fast grounded anchors (instant, accurate). The last is
-  // deliberately open — it has no anchor, so it routes to the live brain, letting
-  // a visitor see MARY generate a real answer in character.
-  var SUGGESTIONS = ['What are you?', 'Who made you?', "What's next?", 'Are you conscious?'];
+  // Opening chips (Luke spec 5): identity, creators, direction, and one that
+  // routes to the LIVE brain ("What makes you different?" has no anchor), so the
+  // visitor sees real generation, not just scripted answers.
+  var SUGGESTIONS = ['What are you?', 'Who made you?', "What's next?", 'What makes you different?'];
+
+  // Context-sensitive follow-ups (Luke spec 6). After a question on a given
+  // topic, offer a small, relevant set of next questions instead of a static
+  // menu. Keyed by a coarse topic we infer from the question just asked. Already-
+  // asked questions are filtered out before rendering.
+  var CONTEXT_CHIPS = {
+    identity: ['How do you see?', 'Why work offline?', 'What makes this difficult?'],
+    creators: ['Why did Luke build you?', 'What did Luke contribute?', "What's next?"],
+    future:   ['Are you ready?', 'Why should I trust you?', "What's your mission?"],
+    personal: ['Are you conscious?', 'Why are you named Mary?', 'Why were you built?'],
+  };
+
+  // Map a just-asked question to a coarse topic, so we can offer related chips.
+  function topicOf(q) {
+    var s = (q || '').toLowerCase();
+    if (/conscious|named|name mean|why.*(built|exist)|mission/.test(s)) return 'personal';
+    if (/made|built you|who.*(behind|created)|luke|bongartz|miga/.test(s)) return 'creators';
+    if (/next|future|ready|trust|mission|field/.test(s)) return 'future';
+    if (/what are you|different|see|offline|difficult|concept|real|do you do/.test(s)) return 'identity';
+    return null;
+  }
+
+  // Conversation history sent to the brain for continuity (spec 8). Capped; the
+  // server also sanitizes + clips, so this is a convenience, not a trust boundary.
+  var history = [];
+  var askedChips = {};   // questions already asked, so we don't re-suggest them
 
   function build() {
     root = document.createElement('div');
@@ -305,14 +346,28 @@
     io.observe(target);
   }
 
-  function renderChips() {
+  function renderChips(list) {
+    var items = (list || SUGGESTIONS)
+      .filter(function (q) { return !askedChips[q.toLowerCase()]; })
+      .slice(0, 4);
     chipsEl.innerHTML = '';
-    SUGGESTIONS.forEach(function (q) {
+    items.forEach(function (q) {
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'mary-chip'; b.textContent = q;
-      b.addEventListener('click', function () { addLine('you', q); ask(q); });
+      b.addEventListener('click', function () {
+        addLine('you', q);
+        ask(q);   // recordExchange() marks it asked + refreshes chips after the reply
+      });
       chipsEl.appendChild(b);
     });
+  }
+
+  // After an exchange, swap the chips to follow-ups relevant to the topic just
+  // discussed (spec 6). Falls back to any remaining opening suggestions.
+  function updateChips(forQuestion) {
+    var topic = topicOf(forQuestion);
+    var list = (topic && CONTEXT_CHIPS[topic]) ? CONTEXT_CHIPS[topic] : SUGGESTIONS;
+    renderChips(list);
   }
 
   var opened = false;
