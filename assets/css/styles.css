@@ -1177,3 +1177,15 @@ a { color: inherit; text-decoration: none; }
   padding-left: 14px; position: relative; }
 .mary-mentor li::before { content: ''; position: absolute; left: 0; top: .6em; width: 5px; height: 5px;
   border-radius: 50%; background: var(--accent); }
+
+/* ---- MARY corrective refinement ---- */
+/* 6 engineering areas: 3 columns x 2 rows on desktop, responsive down */
+.mary-focus-6 { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 760px) { .mary-focus-6 { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 480px) { .mary-focus-6 { grid-template-columns: 1fr; } }
+/* compact media / logs empty states — no large reserved whitespace */
+.media-slot-compact { padding: 18px 20px; min-height: 0; }
+.media-slot-compact p { margin: 0; color: var(--text-faint); font-size: 0.9rem; }
+/* tighten the gap between the hero actions and the first section */
+.mary-facts + .project-links { margin-bottom: 8px; }
+.detail-page .detail-section:first-of-type { margin-top: 34px; }

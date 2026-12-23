@@ -230,12 +230,25 @@
         }, wait);
       });
     }).catch(function (e) {
-      // Audio unavailable — show the text anyway (don't swallow the answer).
+      // Audio unavailable — show the text, but be HONEST that there's no sound
+      // (don't present a silent 'voice demo' as if it worked). §12.
       setThinking(false);
       addLine('mary', text);
-      console.warn('[Mary] voice error:', e && e.message);
+      setStatus('Voice is still waking up — tap to retry, or give it a moment.');
+      armAudioUnlock();
+      console.warn('[Mary] voice unavailable:', e && e.message);
     });
   }
+
+  // Approved greetings — the server normally returns one (with audio) via the
+  // weighted picker. This client copy is ONLY a last-resort text fallback when
+  // the server is unreachable, so a failure still shows an approved line rather
+  // than a bland default. Audio always comes from the server.
+  var GREETINGS_FALLBACK = [
+    "Hello, I'm MARY. Luke thought I ought to introduce myself.",
+    "Hello, I'm MARY. I could let the page introduce me, but where's the fun in that?",
+    "Hello, I'm MARY. Considering what Luke built me for, it seemed only fitting that I speak for myself."
+  ];
 
   // Browsers need a gesture before audio can play. Arm a one-time unlock so the
   // next tap anywhere lets her voice through.
@@ -557,11 +570,17 @@
       // Greeting text + weights live server-side; we pass only the context label.
       // Spoken with text+voice synced, then reveal chips and unlock input.
       post('/ask?greeting=1&ctx=' + encodeURIComponent(ctx), {})
-        .then(function (d) { return d || {}; })
-        .catch(function () { return {}; })
+        .catch(function (e) {
+          // Surface WHY (status code) so a token/deploy problem is visible, not
+          // silently masked by a generic greeting. §11/§12.
+          console.warn('[Mary] greeting request failed:', e && e.message);
+          return {};
+        })
         .then(function (d) {
-          var g = d.reply || "Hello, I'm MARY.";
-          // Greeting audio comes inline (cached) — one round-trip.
+          d = d || {};
+          // Prefer the server's weighted approved greeting + its inline audio.
+          // Only fall back to an approved text line if the server was unreachable.
+          var g = d.reply || GREETINGS_FALLBACK[Math.floor(Math.random() * GREETINGS_FALLBACK.length)];
           return sayInline(g, d.audio_b64, d.mime, d.rate, 0).then(function () {
             renderChips();     // chips appear only after the intro
             setBusy(false);
