@@ -314,6 +314,39 @@
   var history = [];
   var askedChips = {};   // questions already asked, so we don't re-suggest them
 
+  // ---- Greeting context (Luke spec 2) ------------------------------------
+  // The browser owns these signals; the server owns the greeting text + weights.
+  // We classify the opening into one bucket and send it as ?ctx=.
+  var explored = false;        // visitor scrolled/navigated project content first
+  var RETURN_KEY = 'mary_seen';
+  function isReturning() {
+    try { return !!localStorage.getItem(RETURN_KEY); } catch (e) { return false; }
+  }
+  function markSeen() {
+    try { localStorage.setItem(RETURN_KEY, '1'); } catch (e) {}
+  }
+  // Mark "explored" once the visitor scrolls a meaningful distance or clicks a
+  // nav/project link — a reasonable proxy for having looked at Luke's work.
+  function trackExploration() {
+    var onScroll = function () {
+      if (window.scrollY > (window.innerHeight * 0.75)) { explored = true; cleanup(); }
+    };
+    var onNav = function (e) {
+      if (e.target.closest && e.target.closest('a[href], .project, [data-project]')) explored = true;
+    };
+    function cleanup() { window.removeEventListener('scroll', onScroll); }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    document.addEventListener('click', onNav, true);
+  }
+  // Pick the context bucket. Precedence: returning > opened-from-MARY-section >
+  // explored > first. Greeting D eligibility is enforced server-side by weights.
+  function greetingCtx(openedFromMary) {
+    if (isReturning()) return 'returning';
+    if (openedFromMary) return 'mary';
+    if (explored) return 'explored';
+    return 'first';
+  }
+
   function build() {
     root = document.createElement('div');
     root.className = 'mary-widget';
@@ -346,7 +379,7 @@
     statusEl = root.querySelector('.mary-status');
     chipsEl = root.querySelector('.mary-chips');
 
-    launcher.addEventListener('click', open);
+    launcher.addEventListener('click', function () { open(false); });
     root.querySelector('.mary-close').addEventListener('click', close);
     micBtn.addEventListener('click', function () {
       if (busy) return;
@@ -362,13 +395,15 @@
     });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) close(); });
 
-    // Let ANY launcher on the page (e.g. a button in the MARY section) open it.
+    // A trigger inside MARY's own section opens with the "mary" context.
     document.addEventListener('click', function (e) {
       var t = e.target.closest && e.target.closest('[data-mary-open]');
-      if (t) { e.preventDefault(); open(); }
+      if (t) { e.preventDefault(); open(true); }
     });
     // Warm when the MARY section scrolls into view (strategy A).
     observeMarySection();
+    // Start watching for exploration so the greeting context is accurate.
+    trackExploration();
   }
 
   function observeMarySection() {
@@ -406,22 +441,25 @@
   }
 
   var opened = false;
-  function open() {
+  function open(openedFromMary) {
     panel.hidden = false;
     launcher.setAttribute('aria-expanded', 'true');
     root.classList.add('mary-open');
     warmAll();
+    // Reopening during an existing conversation must NOT re-introduce (spec 3).
     if (!opened) {
       opened = true;
       audioUnlocked = true;   // this click is the gesture that lets audio play
       setBusy(true);          // lock input + chips until the intro finishes
-      // Greeting is an approved anchor (?greeting=1). Speak it with text+voice
-      // synced, then reveal the chips and unlock input.
-      post('/ask?greeting=1', {})
+      var ctx = greetingCtx(openedFromMary);
+      markSeen();             // next visit counts as "returning"
+      // Greeting text + weights live server-side; we pass only the context label.
+      // Spoken with text+voice synced, then reveal chips and unlock input.
+      post('/ask?greeting=1&ctx=' + encodeURIComponent(ctx), {})
         .then(function (d) {
-          return (d && d.reply) || "Hello. I'm MARY.";
+          return (d && d.reply) || "Hello, I'm MARY.";
         })
-        .catch(function () { return "Hello. I'm MARY."; })
+        .catch(function () { return "Hello, I'm MARY."; })
         .then(function (g) {
           return sayTogether(g, 0).then(function () {
             renderChips();     // chips appear only after the intro
