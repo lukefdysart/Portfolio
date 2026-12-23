@@ -1049,4 +1049,8 @@ a { color: inherit; text-decoration: none; }
 .mary-chip { border: 1px solid var(--border); background: var(--bg); color: var(--text-dim);
   border-radius: 999px; padding: 6px 11px; font-size: .78rem; font-family: var(--font-body); cursor: pointer; }
 .mary-chip:hover { border-color: var(--accent); color: var(--text); }
+/* While MARY is thinking/speaking, input + chips are disabled (no asking over
+   the intro or interrupting an answer). */
+.mary-input:disabled, .mary-send:disabled, .mary-mic:disabled,
+.mary-chip:disabled { opacity: .45; cursor: not-allowed; }
 .mary-status { margin: 0; padding: 2px 14px 6px; font-size: .76rem; color: var(--text-faint); text-align: center; min-height: 1em; }
