@@ -163,7 +163,7 @@
       </section>
 
       <!-- BEHIND THE NAME -->
-      <section class="detail-section">
+      <section class="detail-section" id="behind-name">
         <h2>Behind the name</h2>
         <p>Before MARY was an acronym, Mary was a person whose path crossed mine.</p>
         <p>
@@ -175,19 +175,49 @@
           human interactions can ripple outward into something far greater, touching the lives of
           people we may never meet.
         </p>
+        <div class="mary-story-player" id="story-player">
+          <button class="mary-story-btn" id="story-btn" type="button" aria-live="polite">
+            <span class="mary-story-ico" aria-hidden="true">▶</span>
+            <span id="story-label">Hear MARY tell it</span>
+          </button>
+          <button class="mary-story-replay" id="story-replay" type="button" hidden aria-label="Replay">↺ Replay</button>
+        </div>
       </section>
 
-      <!-- MEET MARY -->
+      <!-- MEET MARY — the page's distinct interactive moment (two columns) -->
       <section class="detail-section" id="meet-mary">
-        <h2>Meet MARY.</h2>
-        <p>You've read a little about her. Now you can have a conversation.</p>
-        <div class="project-links">
-          <button class="btn btn-small btn-primary" data-mary-open>Talk to MARY</button>
+        <div class="meet-mary-grid">
+          <div class="meet-mary-copy">
+            <h2>Meet MARY.</h2>
+            <p>You've read a little about her. Now you can have a conversation.</p>
+            <div class="project-links">
+              <button class="btn btn-small btn-primary" data-mary-open>Talk to MARY</button>
+            </div>
+            <p class="mary-demo-note">
+              A voice-only portfolio demonstration, not a clinically approved medical system or a
+              source of medical advice.
+            </p>
+          </div>
+          <div class="meet-mary-mark" aria-hidden="true">
+            <svg class="logo-anim logo-mary" viewBox="0 0 128 128" fill="none" role="img" aria-label="MARY logo">
+              <defs>
+                <linearGradient id="mmBg" x1="20" y1="12" x2="108" y2="116" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#8273FF" /><stop offset="1" stop-color="#5B6CFF" />
+                </linearGradient>
+                <linearGradient id="mmPulse" x1="24" y1="64" x2="104" y2="64" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#ffffff" /><stop offset="1" stop-color="#E4E8FF" />
+                </linearGradient>
+              </defs>
+              <rect x="12" y="12" width="104" height="104" rx="30" fill="url(#mmBg)" />
+              <path d="M24 72 L40 72 L50 44 L64 92 L78 44 L88 72 L104 72"
+                stroke="#ffffff" stroke-opacity="0.18" stroke-width="8"
+                stroke-linecap="round" stroke-linejoin="round" fill="none" />
+              <path d="M24 72 L40 72 L50 44 L64 92 L78 44 L88 72 L104 72"
+                stroke="url(#mmPulse)" stroke-width="8"
+                stroke-linecap="round" stroke-linejoin="round" fill="none" />
+            </svg>
+          </div>
         </div>
-        <p class="mary-demo-note">
-          A voice-only portfolio demonstration, not a clinically approved medical system or a source
-          of medical advice.
-        </p>
       </section>
 
       <!-- MEDIA (compact; no fabricated visuals) -->
@@ -226,5 +256,39 @@
     };
   </script>
   <script src="../assets/js/mary-widget.js"></script>
+  <!-- Behind-the-Name dedicated origin-story player (does NOT open the widget) -->
+  <script>
+    (function () {
+      var btn = document.getElementById('story-btn');
+      var ico = btn && btn.querySelector('.mary-story-ico');
+      var label = document.getElementById('story-label');
+      var replay = document.getElementById('story-replay');
+      if (!btn || !window.MARY_STORY) return;
+      function render(state) {
+        var map = {
+          idle:        ['▶', 'Hear MARY tell it'],
+          loading:     ['…', 'Loading her voice…'],
+          playing:     ['❚❚', 'Playing — pause'],
+          paused:      ['▶', 'Resume'],
+          ended:       ['▶', 'Hear it again'],
+          unavailable: ['', 'Her voice is waking up — try again shortly']
+        };
+        var m = map[state] || map.idle;
+        if (ico) ico.textContent = m[0];
+        if (label) label.textContent = m[1];
+        btn.disabled = (state === 'loading');
+        replay.hidden = !(state === 'playing' || state === 'paused' || state === 'ended');
+      }
+      btn.addEventListener('click', function () {
+        var s = btn.getAttribute('data-state') || 'idle';
+        window.MARY_STORY(s === 'ended' ? 'replay' : 'toggle', function (ns) {
+          btn.setAttribute('data-state', ns); render(ns);
+        });
+      });
+      replay.addEventListener('click', function () {
+        window.MARY_STORY('replay', function (ns) { btn.setAttribute('data-state', ns); render(ns); });
+      });
+    })();
+  </script>
 </body>
 </html>
