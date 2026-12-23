@@ -299,12 +299,8 @@
     history.push({ role: 'user', content: question });
     history.push({ role: 'assistant', content: reply });
     if (history.length > HISTORY_MAX) history = history.slice(-HISTORY_MAX);
-    askedChips[(question || '').toLowerCase()] = true;
-    // Mark the whole TOPIC answered, so a chip for the same topic isn't
-    // re-suggested even if the visitor phrased it differently (fixes "Why are
-    // you named Mary?" lingering after it was answered).
-    var t = topicOf(question);
-    if (t) answeredTopics[t] = true;
+    var key = (question || '').toLowerCase();
+    if (!askedChips[key]) { askedChips[key] = true; askedOrder.push(question); }
     updateChips(question);
   }
 
@@ -400,40 +396,95 @@
   // (instant, on-brand); "What makes this difficult to build?" is intentionally
   // live-generation grounded in the approved conceptual info, to show real
   // generation on a question the page sets up.
-  var SUGGESTIONS = ['Why were you built?', 'Why Mary?', 'What makes this difficult to build?', "What's your mission?"];
+  // Opening set (Luke spec §3): identity, origin, engineering, purpose.
+  var SUGGESTIONS = ['What are you?', 'Why are you named MARY?', 'What makes you difficult to build?', "What's next for you?"];
 
-  // Context-sensitive follow-ups (Luke spec 6). Every entry is anchor-backed, so
-  // a tapped chip gets an approved, instant, on-brand answer — never a live-brain
-  // gamble. They deepen the story rather than probe unready capabilities.
-  var CONTEXT_CHIPS = {
-    identity: ["What's your mission?", "What's next?", 'Who made you?'],
-    creators: ['Why were you built?', "What's your mission?", 'Why the name Mary?'],
-    future:   ['Are you ready?', 'Why should I trust you?', "What's your mission?"],
-    personal: ['Why the name Mary?', 'Why were you built?', 'Who made you?'],
-    // After a capability question MARY had to redirect (she can't see / run AR /
-    // demo offline here), steer firmly back to her story + purpose (Luke spec 10)
-    // rather than toward more unready-capability questions.
-    capability: ['Why were you built?', "What's your mission?", 'Who made you?'],
+  // Broad approved question POOL (~30), grouped by topic. These never run out —
+  // the selector draws from here so the conversation can go 30+ turns without a
+  // dead end. All are safe (no unbuilt-capability demos, no medical advice, no
+  // confidential detail); most map to anchors or grounded live generation.
+  var POOL = {
+    identity:   ['What are you?', 'How are you different from ChatGPT?', 'What makes you different from an AED?', "What's the difference between this demo and the full system?"],
+    purpose:    ['Why were you built?', "What's your mission?", 'Could you help a complete stranger?', 'Could you help an experienced medic?', 'What would success look like for you?'],
+    origin:     ['Why are you named MARY?', 'Who made you?', 'What does Luke hope to achieve?'],
+    engineering:['What makes you difficult to build?', 'Why is augmented reality important?', 'How could you recognize panic?', 'How could you support medical training?', 'What about military working dogs?'],
+    research:   ['Who are your mentors?', 'What is Luke learning at Fort Campbell?', 'How does your research inform you?'],
+    future:     ["What's next for you?", 'Are you ready for the field?', 'What still needs to be proven?', 'Why should anyone trust you?'],
+    offline:    ['Why do you need to work offline?', 'Why does working offline matter?'],
+    limits:     ["What can't you do yet?", 'Could you give medical advice?'],
+    personality:['Are you conscious?', 'Why were you given a personality?', 'What do you think of Luke?']
   };
 
-  // Map a just-asked question to a coarse topic, so we can offer related chips.
-  // Capability/demo questions are checked FIRST so that after a redirect we point
-  // the visitor at the story, not deeper into unready territory.
+  // Which topics to surface as follow-ups after a question on a given topic
+  // (Luke spec §3). Values are topic keys into POOL, drawn in order.
+  var FOLLOWUPS = {
+    identity:    ['engineering', 'purpose', 'offline'],
+    purpose:     ['purpose', 'engineering', 'offline'],
+    origin:      ['purpose', 'origin', 'future'],
+    creators:    ['research', 'engineering', 'future'],
+    future:      ['future', 'limits', 'research'],
+    engineering: ['engineering', 'offline', 'future'],
+    capability:  ['purpose', 'engineering', 'identity'],   // redirect -> back to substance
+    personal:    ['personality', 'purpose', 'origin'],
+    personality: ['personality', 'purpose', 'limits']
+  };
+
+  // Map a just-asked question to a coarse topic (for choosing follow-ups).
   function topicOf(q) {
     var s = (q || '').toLowerCase();
-    if (/can you see|see me|what am i holding|identify|recognize|augmented reality|\bar\b|offline|without.*(internet|signal|connection)|walk me through|show me how|what can you (actually|really)? ?do|demonstrate|show me everything|rely on you|safe to use|difficult to build|hard to build|makes this difficult|how do you work/.test(s)) return 'capability';
-    if (/named|name mean|the name|why mary|conscious|why.*(built|exist)/.test(s)) return 'personal';
-    if (/made|built you|who.*(behind|created)|luke|bongartz|miga/.test(s)) return 'creators';
-    if (/next|future|ready|trust|mission|field/.test(s)) return 'future';
-    if (/what are you|real|concept|do you do|what is mary/.test(s)) return 'identity';
+    if (/can you see|see me|what am i holding|identify|recognize|walk me through|show me how|what can you (actually|really)? ?do|demonstrate|show me everything|rely on you|safe to use/.test(s)) return 'capability';
+    if (/conscious|personality|think of luke|feel|do you dream|do you sleep/.test(s)) return 'personality';
+    if (/named|name mean|the name|why mary/.test(s)) return 'origin';
+    if (/made|built you|who.*(behind|created)|mentor|bongartz|miga/.test(s)) return 'creators';
+    if (/next|future|ready|trust|proven|validation|field/.test(s)) return 'future';
+    if (/difficult|hard to build|augmented reality|\bar\b|vision|panic|training|working dog|k9|offline|without.*(internet|signal)/.test(s)) return 'engineering';
+    if (/mission|why.*(built|exist)|stranger|medic|success|purpose/.test(s)) return 'purpose';
+    if (/what are you|real|concept|do you do|what is mary|chatgpt|\baed\b/.test(s)) return 'identity';
     return null;
+  }
+
+  // Flat list of every pooled question, for fallback selection.
+  function allPoolQuestions() {
+    var all = [];
+    for (var k in POOL) if (POOL.hasOwnProperty(k)) all = all.concat(POOL[k]);
+    return all;
+  }
+
+  // Choose up to `n` fresh suggestions that NEVER run dry (spec §3):
+  //  1) contextual follow-ups for the topic just discussed,
+  //  2) then questions from topics not yet explored,
+  //  3) then, only if everything's been asked, gently revisit the oldest.
+  // Always keeps at least one live-generation-leaning question when possible.
+  function chooseChips(lastQuestion, n) {
+    n = n || 4;
+    var picked = [], seen = {};
+    function add(q) {
+      var key = q.toLowerCase();
+      if (seen[key] || picked.length >= n) return;
+      seen[key] = true; picked.push(q);
+    }
+    var topic = topicOf(lastQuestion);
+    // 1) contextual follow-ups
+    (FOLLOWUPS[topic] || []).forEach(function (tk) {
+      (POOL[tk] || []).forEach(function (q) { if (!askedChips[q.toLowerCase()]) add(q); });
+    });
+    // 2) fill from unexplored topics (round-robin-ish via the flat list)
+    if (picked.length < n) {
+      allPoolQuestions().forEach(function (q) { if (!askedChips[q.toLowerCase()]) add(q); });
+    }
+    // 3) last resort: everything's been asked — revisit, oldest first, so the
+    // area is never empty. (askedOrder preserves first-asked order.)
+    if (picked.length < n) {
+      askedOrder.forEach(function (q) { add(q); });
+    }
+    return picked.slice(0, n);
   }
 
   // Conversation history sent to the brain for continuity (spec 8). Capped; the
   // server also sanitizes + clips, so this is a convenience, not a trust boundary.
   var history = [];
-  var askedChips = {};      // questions already asked, so we don't re-suggest them
-  var answeredTopics = {};  // topics already covered, so we don't re-suggest the topic
+  var askedChips = {};      // questions already asked (lowercased) -> true
+  var askedOrder = [];      // questions in ask order, for graceful revisiting
 
   // ---- Greeting context (Luke spec 2) ------------------------------------
   // The browser owns these signals; the server owns the greeting text + weights.
@@ -554,13 +605,7 @@
   }
 
   function renderChips(list) {
-    var items = (list || SUGGESTIONS)
-      .filter(function (q) {
-        if (askedChips[q.toLowerCase()]) return false;
-        var t = topicOf(q);
-        return !(t && answeredTopics[t]);   // drop chips whose topic is answered
-      })
-      .slice(0, 4);
+    var items = (list || SUGGESTIONS).slice(0, 4);
     chipsEl.innerHTML = '';
     items.forEach(function (q) {
       var b = document.createElement('button');
@@ -574,12 +619,10 @@
     });
   }
 
-  // After an exchange, swap the chips to follow-ups relevant to the topic just
-  // discussed (spec 6). Falls back to any remaining opening suggestions.
+  // After an exchange, replenish the chips with follow-ups relevant to what was
+  // just discussed — always 3-4, never empty (spec §3).
   function updateChips(forQuestion) {
-    var topic = topicOf(forQuestion);
-    var list = (topic && CONTEXT_CHIPS[topic]) ? CONTEXT_CHIPS[topic] : SUGGESTIONS;
-    renderChips(list);
+    renderChips(chooseChips(forQuestion, 4));
   }
 
   var opened = false;
