@@ -1373,36 +1373,58 @@ a { color: inherit; text-decoration: none; }
 /* ===== MARY emblem — subtle presence, state-driven (Luke §4) =====
    States set on #mary-emblem[data-state]: idle | hover | listening | thinking |
    speaking. Preserves the purple emblem + waveform; no scaling/bounce/rotate. */
+/* TWO INDEPENDENT LAYERS so idle shows BOTH a glow AND a heartbeat:
+   - the CONTAINER carries the ambient purple glow (filter drop-shadow),
+   - the inner SVG carries a gentle double-heartbeat scale.
+   Both run in idle without hover, open widget, or audio. */
 .mary-emblem { transition: filter .5s ease; }
-.mary-emblem svg { display: block; }
-/* idle: very subtle breathing glow, 6s */
-.mary-emblem[data-state="idle"] { animation: emblemBreathe 6s ease-in-out infinite; }
-@keyframes emblemBreathe {
-  0%,100% { filter: drop-shadow(0 8px 20px rgba(91,108,255,.20)); }
-  50%     { filter: drop-shadow(0 8px 26px rgba(121,115,239,.42)); }
+.mary-emblem svg { display: block; transform-origin: center; }
+
+/* ambient glow — always present, breathing over ~6s (container layer) */
+.mary-emblem { animation: emblemGlow 6s ease-in-out infinite; }
+@keyframes emblemGlow {
+  0%,100% { filter: drop-shadow(0 8px 20px rgba(121,115,239,.26)); }
+  50%     { filter: drop-shadow(0 8px 28px rgba(121,115,239,.46)); }
 }
-/* hover: gentle lift in illumination */
-.mary-emblem[data-state="hover"],
-.mary-emblem:hover { filter: drop-shadow(0 8px 28px rgba(121,115,239,.55)); animation: none; }
-/* listening: restrained rhythmic pulse (~1.3s) */
-.mary-emblem[data-state="listening"] { animation: emblemListen 1.3s ease-in-out infinite; }
-@keyframes emblemListen {
-  0%,100% { filter: drop-shadow(0 8px 18px rgba(121,115,239,.30)); }
-  50%     { filter: drop-shadow(0 8px 30px rgba(121,115,239,.70)); }
+/* heartbeat — double pulse then rest, ~2.4s, subtle 4% scale (SVG layer).
+   Independent of data-state so it's visible at idle. */
+.mary-emblem svg { animation: emblemHeartbeat 2.4s ease-in-out infinite; }
+@keyframes emblemHeartbeat {
+  0%    { transform: scale(1); }
+  8%    { transform: scale(1.045); }   /* beat 1 */
+  16%   { transform: scale(1); }
+  24%   { transform: scale(1.035); }   /* beat 2 */
+  32%   { transform: scale(1); }
+  100%  { transform: scale(1); }       /* rest */
 }
-/* thinking: a subtle traveling illumination along the waveform (dash offset) */
+
+/* hover: INCREASE the glow (don't replace an effect that was there) */
+.mary-emblem:hover, .mary-emblem[data-state="hover"] {
+  filter: drop-shadow(0 8px 32px rgba(121,115,239,.60));
+}
+
+/* listening: the heartbeat quickens into a responsive pulse */
+.mary-emblem[data-state="listening"] svg { animation: emblemHeartbeat 1.1s ease-in-out infinite; }
+
+/* thinking: a restrained traveling illumination along the waveform */
 .mary-emblem[data-state="thinking"] .mary-emblem-wave {
   stroke-dasharray: 18 82; animation: emblemThink 1.6s linear infinite;
 }
 @keyframes emblemThink { to { stroke-dashoffset: -100; } }
-/* speaking: a gentler continuous waveform travel (JS also nudges it to audio) */
+
+/* speaking: waveform travel (JS nudges speed to the audio) + steady glow */
 .mary-emblem[data-state="speaking"] .mary-emblem-wave {
   stroke-dasharray: 40 60; animation: emblemThink 1.1s linear infinite;
 }
-.mary-emblem[data-state="speaking"] { filter: drop-shadow(0 8px 28px rgba(121,115,239,.55)); }
+.mary-emblem[data-state="speaking"] svg { animation: none; }  /* let the wave lead */
+
 @media (prefers-reduced-motion: reduce) {
-  .mary-emblem, .mary-emblem[data-state] { animation: none !important; }
-  .mary-emblem[data-state] .mary-emblem-wave { animation: none !important; }
+  .mary-emblem, .mary-emblem svg,
+  .mary-emblem[data-state] svg, .mary-emblem[data-state] .mary-emblem-wave {
+    animation: none !important; transform: none !important;
+  }
+  /* static accessible alternative: a gentle resting glow */
+  .mary-emblem { filter: drop-shadow(0 8px 22px rgba(121,115,239,.38)); }
 }
 
 /* ===== Widget layout fixes (Luke §11) ===== */
@@ -1420,3 +1442,20 @@ a { color: inherit; text-decoration: none; }
 .mary-foot { padding: 6px 14px 12px; }
 /* small viewports: give the panel more height, keep the input reachable */
 @media (max-height: 620px) { .mary-panel { max-height: calc(100vh - 24px); } }
+
+/* ===== Final polish (Luke §7/§8) ===== */
+/* breathing room between the engineering grid and its validation note */
+.mary-concept-note { margin-top: 22px !important; }
+/* better contrast on small disclaimer/caption text (was --text-faint) */
+.mary-concept-note, .mary-demo-note { color: var(--text-dim) !important; }
+.media-slot-compact p { color: var(--text-dim); }
+/* soften the gold CTA shadow a touch */
+[data-mary-section] .btn-primary, .mary-widget .btn-primary, .mary-send {
+  box-shadow: 0 6px 16px -11px var(--accent);
+}
+/* media / logs empty states read as 'reserved', not unfinished: lighter, dashed,
+   and NOT a tall empty box (override the base .media-slot min-height). */
+.media-slot-compact {
+  padding: 14px 18px; background: transparent; border: 1px dashed var(--border);
+  border-radius: 10px; min-height: 0; display: block; text-align: left;
+}
