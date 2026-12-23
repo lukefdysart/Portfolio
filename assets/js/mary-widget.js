@@ -116,28 +116,59 @@
   }
 
   // ---- Voice: spawn /say, poll, then play ---------------------------------
-  function speak(text) {
-    return submitJob('/say', { text: text }, 'say')
-      .then(function (data) {
-        if (!data || !data.audio_b64) throw new Error('no audio');
-        var blob = b64ToBlob(data.audio_b64, data.mime);
-        stopAudio();
-        var url = URL.createObjectURL(blob);
-        var a = new Audio(url);
-        a.onended = function () { URL.revokeObjectURL(url); setTalking(false); };
-        currentAudio = a;
-        setTalking(true);
-        return a.play().catch(function (e) {
-          setTalking(false);
-          setStatus('Tap anywhere to let Mary speak.');
-          armAudioUnlock();
-          console.warn('[Mary] autoplay blocked:', e && e.message);
-        });
-      })
-      .catch(function (e) {
-        setTalking(false);
-        console.warn('[Mary] voice error:', e && e.message);
+  // Fetch the synthesized audio for `text` and resolve with a ready-to-play
+  // Audio element (NOT played yet). Returning it unplayed lets the caller start
+  // playback at the SAME moment it prints the text, so voice and text are in
+  // sync instead of the text appearing minutes before the audio.
+  function fetchAudio(text) {
+    return submitJob('/say', { text: text }, 'say').then(function (data) {
+      if (!data || !data.audio_b64) throw new Error('no audio');
+      var blob = b64ToBlob(data.audio_b64, data.mime);
+      var url = URL.createObjectURL(blob);
+      var a = new Audio(url);
+      a.onended = function () { URL.revokeObjectURL(url); setTalking(false); };
+      return a;
+    });
+  }
+
+  // Start playing an already-fetched Audio element.
+  function playAudio(a) {
+    stopAudio();
+    currentAudio = a;
+    setTalking(true);
+    return a.play().catch(function (e) {
+      setTalking(false);
+      setStatus('Tap anywhere to let Mary speak.');
+      armAudioUnlock();
+      console.warn('[Mary] autoplay blocked:', e && e.message);
+    });
+  }
+
+  // Say a line so the TEXT and the VOICE land together. Shows the thinking
+  // indicator while the audio is being synthesized, then prints the text and
+  // starts playback at the same moment. If audio fails (e.g. a cold voice worker
+  // erroring), the text is still shown so the conversation isn't lost.
+  // `minThinkMs` holds the thinking beat for at least that long even if the
+  // audio is ready instantly, so anchors don't snap in with zero pause.
+  function sayTogether(text, minThinkMs) {
+    setThinking(true);
+    var started = Date.now();
+    return fetchAudio(text).then(function (a) {
+      var wait = Math.max(0, (minThinkMs || 0) - (Date.now() - started));
+      return new Promise(function (resolve) {
+        setTimeout(function () {
+          setThinking(false);
+          addLine('mary', text);
+          playAudio(a);
+          resolve();
+        }, wait);
       });
+    }).catch(function (e) {
+      // Audio unavailable — show the text anyway (don't swallow the answer).
+      setThinking(false);
+      addLine('mary', text);
+      console.warn('[Mary] voice error:', e && e.message);
+    });
   }
 
   // Browsers need a gesture before audio can play. Arm a one-time unlock so the
@@ -176,62 +207,61 @@
     updateChips(question);
   }
 
+  // Minimum "thinking" beat before ANY answer (even an instant anchor), so a
+  // reply never snaps in with zero pause — MARY appears to consider it.
+  var MIN_THINK_MS = 900;
+
   function ask(question) {
-    setThinking(true);
+    setBusy(true);
     post('/ask', { question: question, history: history })
       .then(function (data) {
-        // Inline answer (anchor match or medical/emergency deflection) — speak it.
+        // Inline answer (anchor match or medical/emergency deflection). Still
+        // routed through sayTogether so it gets a think-beat and the text lands
+        // with the voice, not before it.
         if (data && data.done) {
-          setThinking(false);
           var r = data.reply || "Say that again?";
-          addLine('mary', r);
-          speak(r);
-          recordExchange(question, r);
-          return;
+          return sayTogether(r, MIN_THINK_MS).then(function () {
+            recordExchange(question, r);
+            setBusy(false);
+          });
         }
         if (!data || !data.job_id) throw new Error('no job_id');
 
-        // Generative path. Arm a fallback: if the live reply misses the deadline,
-        // speak the server's holding line so there's no dead air on a cold brain.
+        // Generative path. If the live reply misses the deadline (cold brain),
+        // say the server's holding line (text+voice together) so there's no dead
+        // air; the real reply still lands when it arrives.
         var answered = false;
-        var fallbackSpoken = false;
         var fallback = data.fallback;
         var fbTimer = fallback ? setTimeout(function () {
           if (answered) return;
-          fallbackSpoken = true;
-          setThinking(false);
-          addLine('mary', fallback);
-          speak(fallback);
+          sayTogether(fallback, 0);   // holding line, synced
         }, BRAIN_DEADLINE_MS) : null;
 
-        // Poll for the real reply; speak it whenever it arrives.
         pollResult(data.job_id, 'ask')
           .then(function (out) {
             answered = true;
             if (fbTimer) clearTimeout(fbTimer);
-            setThinking(false);
             var reply = (out && out.reply) || "Say that again?";
-            addLine('mary', reply);
-            // If the fallback is still playing, stop it so the real answer leads.
-            if (fallbackSpoken) stopAudio();
-            speak(reply);
-            recordExchange(question, reply);
+            // sayTogether shows the thinking state + stops any holding-line audio
+            // (via stopAudio in playAudio) so the real answer leads.
+            sayTogether(reply, 0).then(function () {
+              recordExchange(question, reply);
+              setBusy(false);
+            });
           })
           .catch(function (e) {
             answered = true;
             if (fbTimer) clearTimeout(fbTimer);
             setThinking(false);
-            if (!fallbackSpoken) {
-              var line = fallback || "Still warming up on my end. Give me a few seconds and ask again.";
-              addLine('mary', line);
-              speak(line);
-            }
+            addLine('mary', "Still warming up on my end. Give me a few seconds and ask again.");
+            setBusy(false);
             console.warn('[Mary] brain error:', e && e.message);
           });
       })
       .catch(function (e) {
         setThinking(false);
         addLine('mary', "Still warming up on my end. Give me a few seconds and ask again.");
+        setBusy(false);
         console.warn('[Mary] ask error:', e && e.message);
       });
   }
@@ -318,9 +348,13 @@
 
     launcher.addEventListener('click', open);
     root.querySelector('.mary-close').addEventListener('click', close);
-    micBtn.addEventListener('click', function () { listening ? stopListening() : startListening(); });
+    micBtn.addEventListener('click', function () {
+      if (busy) return;
+      listening ? stopListening() : startListening();
+    });
     root.querySelector('.mary-compose').addEventListener('submit', function (e) {
       e.preventDefault();
+      if (busy) return;   // no asking while the intro plays or an answer is in flight
       var input = root.querySelector('.mary-input');
       var v = input.value.trim();
       if (!v) return;
@@ -355,6 +389,7 @@
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'mary-chip'; b.textContent = q;
       b.addEventListener('click', function () {
+        if (busy) return;
         addLine('you', q);
         ask(q);   // recordExchange() marks it asked + refreshes chips after the reply
       });
@@ -378,20 +413,20 @@
     warmAll();
     if (!opened) {
       opened = true;
-      renderChips();
       audioUnlocked = true;   // this click is the gesture that lets audio play
-      // Greeting comes from the server's approved anchor (?greeting=1) — instant,
-      // no brain/cold-start. Fall back to a local line if the call fails.
+      setBusy(true);          // lock input + chips until the intro finishes
+      // Greeting is an approved anchor (?greeting=1). Speak it with text+voice
+      // synced, then reveal the chips and unlock input.
       post('/ask?greeting=1', {})
         .then(function (d) {
-          var g = (d && d.reply) || "Hello. I'm Mary. I imagine you have a few questions.";
-          addLine('mary', g);
-          speak(g);
+          return (d && d.reply) || "Hello. I'm MARY.";
         })
-        .catch(function () {
-          var g = "Hello. I'm Mary. I imagine you have a few questions.";
-          addLine('mary', g);
-          speak(g);
+        .catch(function () { return "Hello. I'm MARY."; })
+        .then(function (g) {
+          return sayTogether(g, 0).then(function () {
+            renderChips();     // chips appear only after the intro
+            setBusy(false);
+          });
         });
     }
   }
@@ -400,6 +435,7 @@
     launcher.setAttribute('aria-expanded', 'false');
     root.classList.remove('mary-open');
     stopAudio(); stopListening();
+    setBusy(false);   // don't leave input locked if closed mid-intro/answer
   }
 
   function addLine(who, text) {
@@ -412,6 +448,22 @@
   function setThinking(on) { setStatus(on ? 'Mary is thinking\u2026' : ''); }
   function setMicActive(on) { if (micBtn) micBtn.classList.toggle('active', on); }
   function setTalking(on) { if (root) root.classList.toggle('mary-talking', on); }
+
+  // Busy = greeting in progress, or an answer is being thought through / spoken.
+  // While busy, input (send, mic, chips) is disabled so a visitor can't fire a
+  // question before the intro finishes or interrupt an in-flight answer.
+  var busy = false;
+  function setBusy(on) {
+    busy = on;
+    if (root) root.classList.toggle('mary-busy', on);
+    var input = root && root.querySelector('.mary-input');
+    var send = root && root.querySelector('.mary-send');
+    if (input) input.disabled = on;
+    if (send) send.disabled = on;
+    if (micBtn) micBtn.disabled = on;
+    // Grey out chips while busy.
+    if (chipsEl) chipsEl.querySelectorAll('.mary-chip').forEach(function (c) { c.disabled = on; });
+  }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
   else build();
