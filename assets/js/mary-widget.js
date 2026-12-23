@@ -76,29 +76,35 @@
   // 'pending' return, so keep it short. POLL_MAX * ~25s long-poll comfortably
   // covers even a cold A100+14B first call.
   var POLL_MS = 300, POLL_MAX = 12;
+
+  // Poll /result for a spawned job until it's done. Resolves with the result
+  // object. Shared by voice (/say) and the brain (/ask) paths.
+  function pollResult(id, kind) {
+    return new Promise(function (resolve, reject) {
+      var n = 0;
+      (function poll() {
+        n++;
+        fetch(BASE + '/result/' + encodeURIComponent(id) + '?kind=' + kind)
+          .then(function (r) { return r.json(); })
+          .then(function (out) {
+            if (out && out.status === 'done') return resolve(out);
+            if (n >= POLL_MAX) return reject(new Error('timeout'));
+            setTimeout(poll, POLL_MS);
+          })
+          .catch(function () {
+            if (n >= POLL_MAX) return reject(new Error('poll failed'));
+            setTimeout(poll, POLL_MS);
+          });
+      })();
+    });
+  }
+
+  // Submit a job and resolve with the finished result (or an inline `done`).
   function submitJob(path, body, kind) {
     return post(path, body).then(function (data) {
-      // Inline answer (e.g. medical deflection) — no job to poll.
-      if (data && data.done) return data;
+      if (data && data.done) return data;            // inline answer, no poll
       if (!data || !data.job_id) throw new Error('no job_id');
-      var id = data.job_id;
-      return new Promise(function (resolve, reject) {
-        var n = 0;
-        (function poll() {
-          n++;
-          fetch(BASE + '/result/' + encodeURIComponent(id) + '?kind=' + kind)
-            .then(function (r) { return r.json(); })
-            .then(function (out) {
-              if (out && out.status === 'done') return resolve(out);
-              if (n >= POLL_MAX) return reject(new Error('timeout'));
-              setTimeout(poll, POLL_MS);
-            })
-            .catch(function () {
-              if (n >= POLL_MAX) return reject(new Error('poll failed'));
-              setTimeout(poll, POLL_MS);
-            });
-        })();
-      });
+      return pollResult(data.job_id, kind);
     });
   }
 
@@ -152,19 +158,66 @@
   }
 
   // ---- Brain: spawn /ask, poll, then speak the reply ----------------------
+  // How long we wait for the live brain reply before speaking the server's
+  // in-character FALLBACK line, so a cold brain never leaves the user hanging.
+  // The real reply still plays when it lands (even after the fallback).
+  var BRAIN_DEADLINE_MS = 7000;
+
   function ask(question) {
     setThinking(true);
-    submitJob('/ask', { question: question }, 'ask')
+    post('/ask', { question: question })
       .then(function (data) {
-        setThinking(false);
-        var reply = (data && data.reply) || "Say that again?";
-        addLine('mary', reply);
-        speak(reply);
+        // Inline answer (anchor match or medical deflection) — instant, speak it.
+        if (data && data.done) {
+          setThinking(false);
+          var r = data.reply || "Say that again?";
+          addLine('mary', r);
+          speak(r);
+          return;
+        }
+        if (!data || !data.job_id) throw new Error('no job_id');
+
+        // Generative path. Arm a fallback: if the live reply misses the deadline,
+        // speak the server's holding line so there's no dead air on a cold brain.
+        var answered = false;
+        var fallbackSpoken = false;
+        var fallback = data.fallback;
+        var fbTimer = fallback ? setTimeout(function () {
+          if (answered) return;
+          fallbackSpoken = true;
+          setThinking(false);
+          addLine('mary', fallback);
+          speak(fallback);
+        }, BRAIN_DEADLINE_MS) : null;
+
+        // Poll for the real reply; speak it whenever it arrives.
+        pollResult(data.job_id, 'ask')
+          .then(function (out) {
+            answered = true;
+            if (fbTimer) clearTimeout(fbTimer);
+            setThinking(false);
+            var reply = (out && out.reply) || "Say that again?";
+            addLine('mary', reply);
+            // If the fallback is still playing, stop it so the real answer leads.
+            if (fallbackSpoken) stopAudio();
+            speak(reply);
+          })
+          .catch(function (e) {
+            answered = true;
+            if (fbTimer) clearTimeout(fbTimer);
+            setThinking(false);
+            if (!fallbackSpoken) {
+              var line = fallback || "Still warming up on my end. Give me a few seconds and ask again.";
+              addLine('mary', line);
+              speak(line);
+            }
+            console.warn('[Mary] brain error:', e && e.message);
+          });
       })
       .catch(function (e) {
         setThinking(false);
         addLine('mary', "Still warming up on my end. Give me a few seconds and ask again.");
-        console.warn('[Mary] brain error:', e && e.message);
+        console.warn('[Mary] ask error:', e && e.message);
       });
   }
 
@@ -185,7 +238,10 @@
   // ---- UI ------------------------------------------------------------------
   var root, panel, log, micBtn, launcher, statusEl, chipsEl;
 
-  var SUGGESTIONS = ['What are you?', 'Why were you built?', 'Who made you?', "What's next?"];
+  // First three hit the fast grounded anchors (instant, accurate). The last is
+  // deliberately open — it has no anchor, so it routes to the live brain, letting
+  // a visitor see MARY generate a real answer in character.
+  var SUGGESTIONS = ['What are you?', 'Who made you?', "What's next?", 'Are you conscious?'];
 
   function build() {
     root = document.createElement('div');
