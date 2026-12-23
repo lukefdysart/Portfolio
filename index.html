@@ -162,6 +162,61 @@
         Selected projects in robotics, computer vision, biomedical engineering, and interactive systems.
       </p>
 
+      <!-- ---- MARY — flagship project; first in the listing. Dedicated page: projects/mary.html ---- -->
+      <article class="project" aria-labelledby="proj-mary-title">
+        <div class="project-media">
+          <div class="project-logo mary-logo">
+            <!-- Animated logo: heartbeat pulse that reads as 'M',
+                 draws itself on load then breathes. -->
+            <svg class="logo-anim logo-mary" viewBox="0 0 128 128" fill="none" role="img" aria-label="Mary logo — animated heartbeat pulse">
+              <defs>
+                <linearGradient id="mlBg" x1="20" y1="12" x2="108" y2="116" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#8273FF" />
+                  <stop offset="1" stop-color="#5B6CFF" />
+                </linearGradient>
+                <linearGradient id="mlPulse" x1="24" y1="64" x2="104" y2="64" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#ffffff" />
+                  <stop offset="1" stop-color="#E4E8FF" />
+                </linearGradient>
+              </defs>
+              <rect x="12" y="12" width="104" height="104" rx="30" fill="url(#mlBg)" />
+              <rect x="12" y="12" width="104" height="104" rx="30" fill="#ffffff" opacity="0.05" />
+              <path class="mary-track"
+                d="M24 72 L40 72 L50 44 L64 92 L78 44 L88 72 L104 72"
+                stroke="#ffffff" stroke-opacity="0.18" stroke-width="8"
+                stroke-linecap="round" stroke-linejoin="round" fill="none" />
+              <path class="mary-pulse"
+                d="M24 72 L40 72 L50 44 L64 92 L78 44 L88 72 L104 72"
+                stroke="url(#mlPulse)" stroke-width="8"
+                stroke-linecap="round" stroke-linejoin="round" fill="none" />
+              <text x="104" y="108" text-anchor="end" font-family="Inter, 'Segoe UI', sans-serif"
+                font-size="12" font-weight="800" fill="#ffffff" opacity="0.7" letter-spacing="1">DYS</text>
+            </svg>
+          </div>
+        </div>
+        <div class="project-body">
+          <p class="project-eyebrow">Augmented Reality · Biomedical Engineering · Combat Casualty Care</p>
+          <h3 class="project-title" id="proj-mary-title">
+            <a class="project-title-link" href="projects/mary.html">MARY</a>
+          </h3>
+          <p class="project-subtitle">A calm voice when someone needs to act.</p>
+          <p class="project-desc">
+            MARY is a guided-voice assistant being developed for combat casualty care, exploring
+            the intersection of augmented reality, computer vision, and contextual guidance.
+          </p>
+          <p class="project-desc">
+            Conceived and developed by Luke Dysart, with mentorship in emergency medicine and
+            biomedical engineering at <strong>Vanderbilt University</strong>, the project has
+            progressed into the technology transfer process.
+          </p>
+          <p class="project-meta"><span class="lock-dot" aria-hidden="true"></span> Technology transfer filing submitted · Selected details confidential</p>
+          <div class="project-links">
+            <a class="project-explore" href="projects/mary.html">Explore Project <span aria-hidden="true">→</span></a>
+            <a class="btn btn-small btn-ghost" href="projects/mary.html#meet-mary">Meet MARY</a>
+          </div>
+        </div>
+      </article>
+
       <!-- ---- PROJECT MIMIC (with live demo) ---- -->
       <article class="project" aria-labelledby="proj-mimic-title">
         <div class="project-media">
@@ -247,50 +302,6 @@
         </div>
       </article>
 
-      <!-- ---- MARY — confidential (NDA); placed after MIMIC since it's under NDA ---- -->
-      <article class="project" aria-labelledby="proj-mary-title">
-        <div class="project-media">
-          <div class="project-logo mary-logo">
-            <!-- Animated logo: heartbeat pulse that reads as 'M',
-                 draws itself on load then breathes. -->
-            <svg class="logo-anim logo-mary" viewBox="0 0 128 128" fill="none" role="img" aria-label="Mary logo — animated heartbeat pulse">
-              <defs>
-                <linearGradient id="mlBg" x1="20" y1="12" x2="108" y2="116" gradientUnits="userSpaceOnUse">
-                  <stop stop-color="#8273FF" />
-                  <stop offset="1" stop-color="#5B6CFF" />
-                </linearGradient>
-                <linearGradient id="mlPulse" x1="24" y1="64" x2="104" y2="64" gradientUnits="userSpaceOnUse">
-                  <stop stop-color="#ffffff" />
-                  <stop offset="1" stop-color="#E4E8FF" />
-                </linearGradient>
-              </defs>
-              <rect x="12" y="12" width="104" height="104" rx="30" fill="url(#mlBg)" />
-              <rect x="12" y="12" width="104" height="104" rx="30" fill="#ffffff" opacity="0.05" />
-              <path class="mary-track"
-                d="M24 72 L40 72 L50 44 L64 92 L78 44 L88 72 L104 72"
-                stroke="#ffffff" stroke-opacity="0.18" stroke-width="8"
-                stroke-linecap="round" stroke-linejoin="round" fill="none" />
-              <path class="mary-pulse"
-                d="M24 72 L40 72 L50 44 L64 92 L78 44 L88 72 L104 72"
-                stroke="url(#mlPulse)" stroke-width="8"
-                stroke-linecap="round" stroke-linejoin="round" fill="none" />
-              <text x="104" y="108" text-anchor="end" font-family="Inter, 'Segoe UI', sans-serif"
-                font-size="12" font-weight="800" fill="#ffffff" opacity="0.7" letter-spacing="1">DYS</text>
-            </svg>
-          </div>
-        </div>
-        <div class="project-body">
-          <p class="project-eyebrow">Augmented Reality · Biomedical Engineering · Combat Casualty Care</p>
-          <h3 class="project-title" id="proj-mary-title">MARY</h3>
-          <p class="project-desc">
-            MARY is a confidential augmented-reality project developed in connection with combat
-            casualty care research at <strong>Vanderbilt University</strong>. The project has
-            involved prototyping and testing at <strong>Vanderbilt</strong> and
-            <strong>Fort Campbell</strong>.
-          </p>
-          <p class="project-meta"><span class="lock-dot" aria-hidden="true"></span> Confidential · details under NDA</p>
-        </div>
-      </article>
 
       <!-- ---- STORIES ILLUMINATED ---- -->
       <article class="project" aria-labelledby="proj-stories-title">
@@ -671,16 +682,9 @@
   <script src="assets/js/logs.js"></script>
   <script src="assets/js/tabs.js"></script>
 
-  <!-- MARY voice widget. Reply text from /ask (7B grounded brain + approved
-       anchors), voice from /say. Token is a public speed-bump (CORS + rate-limit
-       are the real guard); rotate before heavy traffic. -->
-  <script>
-    window.MARY_CFG = {
-      base: 'https://lukefdysart--mary-voice-web.us-east.modal.run',
-      token: 'marytest12345'
-    };
-  </script>
-  <script src="assets/js/mary-widget.js"></script>
+  <!-- The MARY voice widget lives ONLY on its dedicated project page
+       (projects/mary.html), per the flagship spec — it is intentionally NOT
+       loaded on the homepage or any other section. -->
 
 </body>
 </html>
