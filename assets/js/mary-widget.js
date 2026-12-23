@@ -325,26 +325,31 @@
   // Opening chips (Luke spec 5): identity, creators, direction, and one that
   // routes to the LIVE brain ("What makes you different?" has no anchor), so the
   // visitor sees real generation, not just scripted answers.
-  var SUGGESTIONS = ['What are you?', 'Who made you?', "What's next?", 'What makes you different?'];
+  // IMPORTANT (Luke): this is a SHOWCASE. Only ever SUGGEST questions MARY
+  // answers from approved anchors — her story, her people, her purpose. Do NOT
+  // steer visitors toward live-generation or unproven-capability questions
+  // ("how do you see", "what makes you different"); leading them to a weak/
+  // unready spot is the error. Those still work if a visitor TYPES them (so the
+  // generative claim holds), but the chips always point at her strengths.
+  var SUGGESTIONS = ['What are you?', 'Who made you?', 'Why were you built?', 'Why the name Mary?'];
 
-  // Context-sensitive follow-ups (Luke spec 6). After a question on a given
-  // topic, offer a small, relevant set of next questions instead of a static
-  // menu. Keyed by a coarse topic we infer from the question just asked. Already-
-  // asked questions are filtered out before rendering.
+  // Context-sensitive follow-ups (Luke spec 6). Every entry is anchor-backed, so
+  // a tapped chip gets an approved, instant, on-brand answer — never a live-brain
+  // gamble. They deepen the story rather than probe unready capabilities.
   var CONTEXT_CHIPS = {
-    identity: ['How do you see?', 'Why work offline?', 'What makes this difficult?'],
-    creators: ['Why did Luke build you?', 'What did Luke contribute?', "What's next?"],
+    identity: ["What's your mission?", "What's next?", 'Who made you?'],
+    creators: ['Why were you built?', "What's your mission?", 'Why the name Mary?'],
     future:   ['Are you ready?', 'Why should I trust you?', "What's your mission?"],
-    personal: ['Are you conscious?', 'Why are you named Mary?', 'Why were you built?'],
+    personal: ['Why the name Mary?', 'Why were you built?', 'Who made you?'],
   };
 
   // Map a just-asked question to a coarse topic, so we can offer related chips.
   function topicOf(q) {
     var s = (q || '').toLowerCase();
-    if (/conscious|named|name mean|why.*(built|exist)|mission/.test(s)) return 'personal';
+    if (/named|name mean|the name|conscious|why.*(built|exist)/.test(s)) return 'personal';
     if (/made|built you|who.*(behind|created)|luke|bongartz|miga/.test(s)) return 'creators';
     if (/next|future|ready|trust|mission|field/.test(s)) return 'future';
-    if (/what are you|different|see|offline|difficult|concept|real|do you do/.test(s)) return 'identity';
+    if (/what are you|real|concept|do you do|what is mary/.test(s)) return 'identity';
     return null;
   }
 
