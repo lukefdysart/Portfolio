@@ -1403,17 +1403,25 @@ a { color: inherit; text-decoration: none; }
   content: ''; position: absolute; z-index: 0;
   inset: -14%;                     /* pulled closer to the emblem (was -22%) */
   border-radius: 50%;
-  /* ~18% less intense: lower the bright stops' alpha */
-  background: conic-gradient(from 0deg,
-      rgba(91,108,255,.08), rgba(130,115,255,.45), rgba(99,91,230,.16),
-      rgba(160,140,255,.40), rgba(91,108,255,.08));
-  filter: blur(20px);
-  opacity: .75;                    /* was .9 */
-  animation: auraSpin 10s linear infinite;
-  transition: opacity .6s ease, filter .6s ease;
+  /* Soft RADIAL lavender/violet glow — centered on MARY, no rotation. It
+     expands + intensifies, then recedes + softens, like a slow tide / breath.
+     Extremely diffused edges (heavy blur + a gradient that fades fully to
+     transparent) so there's never a visible ring. */
+  background: radial-gradient(circle at 50% 50%,
+      rgba(160,140,255,.50) 0%, rgba(121,115,239,.30) 38%,
+      rgba(121,115,239,0) 70%);
+  filter: blur(22px);
+  transform-origin: center;
+  animation: auraTide 7s ease-in-out infinite;
+  transition: filter .6s ease;
   pointer-events: none;
 }
-@keyframes auraSpin { to { transform: rotate(360deg); } }
+/* High-tide / low-tide: scale + opacity rise and fall together, seamless loop
+   (0%==100% so there's no perceptible restart). */
+@keyframes auraTide {
+  0%,100% { transform: scale(.92); opacity: .30; }
+  50%     { transform: scale(1.12); opacity: .55; }
+}
 
 /* Emblem heartbeat — gentle double pulse then rest, ~2% (restrained, spec §1).
    Always on at idle so there's a quiet sense of life. */
@@ -1427,38 +1435,46 @@ a { color: inherit; text-decoration: none; }
   100% { transform: scale(1); }       /* rest */
 }
 
-/* HOVER: gently enhance the aura already there (don't start a missing effect). */
+/* HOVER: gently brighten the existing tide (don't restart it — brightness only,
+   so the swell keeps its phase). */
 .mary-emblem:hover::before, .mary-emblem[data-state="hover"]::before {
-  opacity: .9; filter: blur(20px) brightness(1.1);
+  filter: blur(22px) brightness(1.12);
 }
 
-/* LISTENING: aura circulates a touch faster + the heartbeat quickens. */
-.mary-emblem[data-state="listening"]::before { animation-duration: 6s; opacity: .85; }
+/* LISTENING: the tide breathes a touch quicker + the heartbeat quickens. */
+.mary-emblem[data-state="listening"]::before { animation-duration: 5.5s; }
 .mary-emblem[data-state="listening"] svg { animation-duration: 1.1s; }
 
-/* THINKING: restrained lift in the surrounding light's movement. */
-.mary-emblem[data-state="thinking"]::before { animation-duration: 7s; }
+/* THINKING: a restrained lift in the surrounding light + wave travel. */
+.mary-emblem[data-state="thinking"]::before { animation-duration: 6s; filter: blur(22px) brightness(1.08); }
 .mary-emblem[data-state="thinking"] .mary-emblem-wave {
   stroke-dasharray: 18 82; animation: emblemWave 1.6s linear infinite;
 }
 @keyframes emblemWave { to { stroke-dashoffset: -100; } }
 
-/* SPEAKING: waveform illumination travels (JS nudges speed to the audio); the
-   aura brightens. The icon itself stays still so the LIGHT leads. */
-.mary-emblem[data-state="speaking"]::before { opacity: .9; filter: blur(20px) brightness(1.12); }
+/* SPEAKING: the tide swells a little more expressively + waveform illumination
+   travels (JS nudges speed to the audio). The icon stays still so LIGHT leads. */
+.mary-emblem[data-state="speaking"]::before {
+  animation: auraTideSpeak 5s ease-in-out infinite; filter: blur(22px) brightness(1.15);
+}
+@keyframes auraTideSpeak {
+  0%,100% { transform: scale(.95); opacity: .38; }
+  50%     { transform: scale(1.16); opacity: .62; }
+}
 .mary-emblem[data-state="speaking"] .mary-emblem-wave {
   stroke-dasharray: 40 60; animation: emblemWave 1.1s linear infinite;
 }
 .mary-emblem[data-state="speaking"] svg { animation: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .mary-emblem::before { animation: none !important; }
+  .mary-emblem::before, .mary-emblem[data-state]::before {
+    animation: none !important; transform: scale(1) !important; opacity: .45 !important;
+    filter: blur(22px) !important;   /* static, soft resting halo — no motion */
+  }
   .mary-emblem svg, .mary-emblem[data-state] svg,
   .mary-emblem[data-state] .mary-emblem-wave {
     animation: none !important; transform: none !important;
   }
-  /* static accessible alternative: a soft resting halo, no motion */
-  .mary-emblem::before { opacity: .7; filter: blur(22px); }
 }
 
 /* ===== Widget layout fixes (Luke §11) ===== */
