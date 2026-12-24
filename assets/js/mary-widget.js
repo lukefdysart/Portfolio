@@ -416,7 +416,9 @@
   // Opening set (Luke spec §3): identity, origin, engineering, purpose.
   // Opening set — all cached-audio (instant), covering identity/origin/purpose/
   // future. (We don't open with a live-brain question; typing reaches the brain.)
-  var SUGGESTIONS = ['What are you?', 'Why are you named MARY?', "What's your mission?", "What's next for you?"];
+  // Opening set favors engineering substance, purpose, and potential — NOT the
+  // name/origin (Luke: allow natural discovery, don't encourage it). All cached.
+  var SUGGESTIONS = ['What are you?', 'Why were you built?', 'Who built you?', "What's your mission?"];
 
   // Broad approved question POOL (~30), grouped by topic. These never run out —
   // the selector draws from here so the conversation can go 30+ turns without a
@@ -430,7 +432,7 @@
   var POOL = {
     identity:   ['What are you?', 'Is this real, or still a concept?'],
     purpose:    ['Why were you built?', "What's your mission?", 'Could you help an experienced medic?'],
-    origin:     ['Why are you named MARY?', 'Who made you?', 'What did Luke contribute?'],
+    creators:   ['Who built you?', 'What did Luke contribute?'],
     engineering:['How does augmented reality fit in?', 'Can you recognize medical tools?'],
     offline:    ['Why do you need to work offline?'],
     future:     ["What's next for you?", 'Are you ready for the field?', 'Why should anyone trust you?'],
@@ -445,12 +447,10 @@
   var FOLLOWUPS = {
     identity:    ['purpose', 'engineering', 'offline'],
     purpose:     ['purpose', 'engineering', 'future'],
-    origin:      ['origin', 'purpose', 'future'],
-    creators:    ['origin', 'future', 'purpose'],
+    creators:    ['creators', 'future', 'purpose'],
     future:      ['future', 'ip', 'purpose'],
     engineering: ['engineering', 'offline', 'perception'],
-    capability:  ['purpose', 'identity', 'origin'],
-    personal:    ['origin', 'purpose', 'future'],
+    capability:  ['purpose', 'identity', 'creators'],
     perception:  ['engineering', 'purpose', 'offline']
   };
 
@@ -461,8 +461,9 @@
     if (/augmented reality|\bar\b|recognize|identify|tool|difficult|hard to build|vision/.test(s)) return 'engineering';
     if (/offline|without.*(internet|signal|connection)/.test(s)) return 'offline';
     if (/patent|technology transfer|when.*(made|created|built)|how old/.test(s)) return 'ip';
-    if (/named|name mean|the name|why mary|contribute|what did luke/.test(s)) return 'origin';
-    if (/made|built you|who.*(behind|created)|mentor|bongartz|miga/.test(s)) return 'creators';
+    // Name / creator / contribution questions steer to 'creators' substance —
+    // never back into the origin story (Luke: don't encourage that thread).
+    if (/named|name mean|the name|why mary|contribute|what did luke|made|built you|who.*(behind|created)|mentor|bongartz|miga/.test(s)) return 'creators';
     if (/next|future|ready|trust|proven|validation|field/.test(s)) return 'future';
     if (/mission|why.*(built|exist)|stranger|medic|success|purpose/.test(s)) return 'purpose';
     if (/what are you|real|concept|do you do|what is mary/.test(s)) return 'identity';
@@ -748,41 +749,6 @@
     // Grey out chips while busy.
     if (chipsEl) chipsEl.querySelectorAll('.mary-chip').forEach(function (c) { c.disabled = on; });
   }
-
-  // ---- Dedicated origin-story player (Behind the Name) --------------------
-  // Plays MARY's approved name story in her own voice WITHOUT opening the panel.
-  // Uses the same /ask 'name' anchor (which carries inline cached audio), so it
-  // reuses the approved dialogue + API. Honest states: it reports when audio is
-  // unavailable instead of presenting a dead control (§5). Exposed for the page.
-  var storyAudio = null, storyState = 'idle';
-  function maryStory(action, onState) {
-    function emit(s) { storyState = s; if (onState) onState(s); }
-    if (action === 'toggle' && storyAudio && !storyAudio.ended) {
-      if (storyAudio.paused) { storyAudio.play(); emit('playing'); }
-      else { storyAudio.pause(); emit('paused'); }
-      return;
-    }
-    if (action === 'replay' && storyAudio) {
-      try { storyAudio.currentTime = 0; storyAudio.play(); emit('playing'); return; } catch (e) {}
-    }
-    // Fetch the name-story audio fresh (first play, or after it ended).
-    emit('loading');
-    post('/ask', { question: 'Why the name Mary?' })
-      .then(function (d) {
-        if (!d || !d.audio_b64) throw new Error('no audio' + (d && d.reply ? ' (text only)' : ''));
-        var a = audioFromB64(d.audio_b64, d.mime);
-        a.onended = function () { emit('ended'); };
-        storyAudio = a;
-        try { a.preservesPitch = true; a.playbackRate = (d.rate || 1); } catch (e) {}
-        return a.play().then(function () { emit('playing'); });
-      })
-      .catch(function (e) {
-        // Honest failure — don't pretend the demo spoke. §5/§12.
-        emit('unavailable');
-        console.warn('[Mary] story audio unavailable:', e && e.message);
-      });
-  }
-  window.MARY_STORY = maryStory;
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
   else build();
