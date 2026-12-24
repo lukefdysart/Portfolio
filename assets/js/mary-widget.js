@@ -333,7 +333,13 @@
         var fallback = data.fallback;
         var fbTimer = fallback ? setTimeout(function () {
           if (answered) return;
-          sayTogether(fallback, 0);   // holding line, synced
+          // Holding line: speak it + show it in the STATUS area only (one short
+          // line), never a permanent transcript bubble (spec §8). The real
+          // answer, when it lands, is what gets added to the transcript.
+          setStatus(fallback);
+          fetchAudio(fallback).then(function (a) {
+            if (!answered) playAudio(a, 0.97);
+          }).catch(function () {});
         }, BRAIN_DEADLINE_MS) : null;
 
         pollResult(data.job_id, 'ask')
@@ -341,12 +347,23 @@
             answered = true;
             if (fbTimer) clearTimeout(fbTimer);
             var reply = (out && out.reply) || "Say that again?";
-            // sayTogether shows the thinking state + stops any holding-line audio
-            // (via stopAudio in playAudio) so the real answer leads.
-            sayTogether(reply, 0).then(function () {
-              recordExchange(question, reply);
-              setBusy(false);
-            });
+            // DECOUPLE text from audio (spec §4): a generated reply is slower and
+            // has NO cached audio, so show the TEXT the instant it arrives — the
+            // visitor can start reading immediately — then fetch + play the voice
+            // when it's ready. No more staring at nothing through a 2nd synth.
+            setThinking(false);
+            stopAudio();                 // cut any holding-line audio
+            addLine('mary', reply);
+            recordExchange(question, reply);
+            setBusy(false);              // let them ask again without waiting on TTS
+            fetchAudio(reply)
+              .then(function (a) { playAudio(a, out && out.rate); })
+              .catch(function (e2) {
+                setStatus('Voice unavailable. Tap to retry.');
+                lastSpoken = { text: reply, rate: out && out.rate };
+                armAudioUnlock();
+                console.warn('[Mary] voice (post-text) unavailable:', e2 && e2.message);
+              });
           })
           .catch(function (e) {
             answered = true;

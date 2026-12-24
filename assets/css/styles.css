@@ -1401,13 +1401,14 @@ a { color: inherit; text-decoration: none; }
    ALWAYS running at idle, independent of hover/widget/audio. ~10s seamless loop. */
 .mary-emblem::before {
   content: ''; position: absolute; z-index: 0;
-  inset: -22%;                     /* extends beyond the emblem so light diffuses around it */
+  inset: -14%;                     /* pulled closer to the emblem (was -22%) */
   border-radius: 50%;
+  /* ~18% less intense: lower the bright stops' alpha */
   background: conic-gradient(from 0deg,
-      rgba(91,108,255,.10), rgba(130,115,255,.55), rgba(99,91,230,.20),
-      rgba(160,140,255,.50), rgba(91,108,255,.10));
-  filter: blur(22px);
-  opacity: .9;
+      rgba(91,108,255,.08), rgba(130,115,255,.45), rgba(99,91,230,.16),
+      rgba(160,140,255,.40), rgba(91,108,255,.08));
+  filter: blur(20px);
+  opacity: .75;                    /* was .9 */
   animation: auraSpin 10s linear infinite;
   transition: opacity .6s ease, filter .6s ease;
   pointer-events: none;
@@ -1428,11 +1429,11 @@ a { color: inherit; text-decoration: none; }
 
 /* HOVER: gently enhance the aura already there (don't start a missing effect). */
 .mary-emblem:hover::before, .mary-emblem[data-state="hover"]::before {
-  opacity: 1; filter: blur(20px) brightness(1.15);
+  opacity: .9; filter: blur(20px) brightness(1.1);
 }
 
 /* LISTENING: aura circulates a touch faster + the heartbeat quickens. */
-.mary-emblem[data-state="listening"]::before { animation-duration: 6s; opacity: 1; }
+.mary-emblem[data-state="listening"]::before { animation-duration: 6s; opacity: .85; }
 .mary-emblem[data-state="listening"] svg { animation-duration: 1.1s; }
 
 /* THINKING: restrained lift in the surrounding light's movement. */
@@ -1444,7 +1445,7 @@ a { color: inherit; text-decoration: none; }
 
 /* SPEAKING: waveform illumination travels (JS nudges speed to the audio); the
    aura brightens. The icon itself stays still so the LIGHT leads. */
-.mary-emblem[data-state="speaking"]::before { opacity: 1; filter: blur(20px) brightness(1.2); }
+.mary-emblem[data-state="speaking"]::before { opacity: .9; filter: blur(20px) brightness(1.12); }
 .mary-emblem[data-state="speaking"] .mary-emblem-wave {
   stroke-dasharray: 40 60; animation: emblemWave 1.1s linear infinite;
 }
