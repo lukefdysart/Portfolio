@@ -414,49 +414,58 @@
   // live-generation grounded in the approved conceptual info, to show real
   // generation on a question the page sets up.
   // Opening set (Luke spec §3): identity, origin, engineering, purpose.
-  var SUGGESTIONS = ['What are you?', 'Why are you named MARY?', 'What makes you difficult to build?', "What's next for you?"];
+  // Opening set — all cached-audio (instant), covering identity/origin/purpose/
+  // future. (We don't open with a live-brain question; typing reaches the brain.)
+  var SUGGESTIONS = ['What are you?', 'Why are you named MARY?', "What's your mission?", "What's next for you?"];
 
   // Broad approved question POOL (~30), grouped by topic. These never run out —
   // the selector draws from here so the conversation can go 30+ turns without a
   // dead end. All are safe (no unbuilt-capability demos, no medical advice, no
   // confidential detail); most map to anchors or grounded live generation.
+  // CACHED-ONLY POOL (Luke): every suggestion maps to an anchor or capability
+  // redirect that has PRE-RENDERED audio, so a tapped chip always plays instantly.
+  // We never STEER visitors toward un-cached, live-brain questions (slow, no
+  // preloaded audio). Free-form typing still reaches the live brain for anyone
+  // who wants to probe it — that's where genuine generation is shown, by choice.
   var POOL = {
-    identity:   ['What are you?', 'How are you different from ChatGPT?', 'What makes you different from an AED?', "What's the difference between this demo and the full system?"],
-    purpose:    ['Why were you built?', "What's your mission?", 'Could you help a complete stranger?', 'Could you help an experienced medic?', 'What would success look like for you?'],
-    origin:     ['Why are you named MARY?', 'Who made you?', 'What does Luke hope to achieve?'],
-    engineering:['What makes you difficult to build?', 'Why is augmented reality important?', 'How could you recognize panic?', 'How could you support medical training?', 'What about military working dogs?'],
-    research:   ['Who are your mentors?', 'What is Luke learning at Fort Campbell?', 'How does your research inform you?'],
-    future:     ["What's next for you?", 'Are you ready for the field?', 'What still needs to be proven?', 'Why should anyone trust you?'],
-    offline:    ['Why do you need to work offline?', 'Why does working offline matter?'],
-    limits:     ["What can't you do yet?", 'Could you give medical advice?'],
-    personality:['Are you conscious?', 'Why were you given a personality?', 'What do you think of Luke?']
+    identity:   ['What are you?', 'Is this real, or still a concept?'],
+    purpose:    ['Why were you built?', "What's your mission?", 'Could you help an experienced medic?'],
+    origin:     ['Why are you named MARY?', 'Who made you?', 'What did Luke contribute?'],
+    engineering:['How does augmented reality fit in?', 'Can you recognize medical tools?'],
+    offline:    ['Why do you need to work offline?'],
+    future:     ["What's next for you?", 'Are you ready for the field?', 'Why should anyone trust you?'],
+    perception: ['Can you see right now?'],
+    ip:         ['Is MARY patented?', 'When were you created?']
   };
 
   // Which topics to surface as follow-ups after a question on a given topic
   // (Luke spec §3). Values are topic keys into POOL, drawn in order.
+  // Follow-up topic order per just-asked topic. All keys exist in POOL (above),
+  // so every suggested follow-up is cached-audio.
   var FOLLOWUPS = {
-    identity:    ['engineering', 'purpose', 'offline'],
-    purpose:     ['purpose', 'engineering', 'offline'],
-    origin:      ['purpose', 'origin', 'future'],
-    creators:    ['research', 'engineering', 'future'],
-    future:      ['future', 'limits', 'research'],
-    engineering: ['engineering', 'offline', 'future'],
-    capability:  ['purpose', 'engineering', 'identity'],   // redirect -> back to substance
-    personal:    ['personality', 'purpose', 'origin'],
-    personality: ['personality', 'purpose', 'limits']
+    identity:    ['purpose', 'engineering', 'offline'],
+    purpose:     ['purpose', 'engineering', 'future'],
+    origin:      ['origin', 'purpose', 'future'],
+    creators:    ['origin', 'future', 'purpose'],
+    future:      ['future', 'ip', 'purpose'],
+    engineering: ['engineering', 'offline', 'perception'],
+    capability:  ['purpose', 'identity', 'origin'],
+    personal:    ['origin', 'purpose', 'future'],
+    perception:  ['engineering', 'purpose', 'offline']
   };
 
   // Map a just-asked question to a coarse topic (for choosing follow-ups).
   function topicOf(q) {
     var s = (q || '').toLowerCase();
-    if (/can you see|see me|what am i holding|identify|recognize|walk me through|show me how|what can you (actually|really)? ?do|demonstrate|show me everything|rely on you|safe to use/.test(s)) return 'capability';
-    if (/conscious|personality|think of luke|feel|do you dream|do you sleep/.test(s)) return 'personality';
-    if (/named|name mean|the name|why mary/.test(s)) return 'origin';
+    if (/can you see|see me|what am i holding/.test(s)) return 'perception';
+    if (/augmented reality|\bar\b|recognize|identify|tool|difficult|hard to build|vision/.test(s)) return 'engineering';
+    if (/offline|without.*(internet|signal|connection)/.test(s)) return 'offline';
+    if (/patent|technology transfer|when.*(made|created|built)|how old/.test(s)) return 'ip';
+    if (/named|name mean|the name|why mary|contribute|what did luke/.test(s)) return 'origin';
     if (/made|built you|who.*(behind|created)|mentor|bongartz|miga/.test(s)) return 'creators';
     if (/next|future|ready|trust|proven|validation|field/.test(s)) return 'future';
-    if (/difficult|hard to build|augmented reality|\bar\b|vision|panic|training|working dog|k9|offline|without.*(internet|signal)/.test(s)) return 'engineering';
     if (/mission|why.*(built|exist)|stranger|medic|success|purpose/.test(s)) return 'purpose';
-    if (/what are you|real|concept|do you do|what is mary|chatgpt|\baed\b/.test(s)) return 'identity';
+    if (/what are you|real|concept|do you do|what is mary/.test(s)) return 'identity';
     return null;
   }
 
