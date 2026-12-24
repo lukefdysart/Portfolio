@@ -481,7 +481,7 @@
   //  1) contextual follow-ups for the topic just discussed,
   //  2) then questions from topics not yet explored,
   //  3) then, only if everything's been asked, gently revisit the oldest.
-  // Always keeps at least one live-generation-leaning question when possible.
+  // Only curated questions can appear, including when revisiting old topics.
   function chooseChips(lastQuestion, n) {
     n = n || 4;
     var picked = [], seen = {};
@@ -502,7 +502,16 @@
     // 3) last resort: everything's been asked — revisit, oldest first, so the
     // area is never empty. (askedOrder preserves first-asked order.)
     if (picked.length < n) {
-      askedOrder.forEach(function (q) { add(q); });
+      // Only repeat curated questions; a visitor's free-form text must never
+      // become a suggested chip (including private or medical questions).
+      var curated = allPoolQuestions();
+      var byKey = Object.create(null);
+      curated.forEach(function (q) { byKey[q.toLowerCase()] = q; });
+      askedOrder.forEach(function (q) {
+        var approved = byKey[q.toLowerCase()];
+        if (approved) add(approved);
+      });
+      curated.forEach(add);
     }
     return picked.slice(0, n);
   }
